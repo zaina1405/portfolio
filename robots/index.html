@@ -131,6 +131,9 @@ renderer.setPixelRatio(Math.min(devicePixelRatio, 1.75));
 renderer.setSize(innerWidth, innerHeight);
 renderer.toneMapping = THREE.ACESFilmicToneMapping;
 renderer.toneMappingExposure = 1.0;
+renderer.shadowMap.enabled = true;
+renderer.shadowMap.type = THREE.PCFSoftShadowMap;
+renderer.shadowMap.autoUpdate = false; // static scene: re-render shadows only when parts move
 stage.appendChild(renderer.domElement);
 
 const scene = new THREE.Scene();
@@ -147,7 +150,10 @@ controls.autoRotate = !reduceMotion;
 controls.autoRotateSpeed = 0.6;
 controls.addEventListener('start', () => { controls.autoRotate = false; });
 
-const key = new THREE.DirectionalLight(0xffffff, 1.6); key.position.set(4,6,3); scene.add(key);
+const key = new THREE.DirectionalLight(0xffffff, 2.2); key.position.set(3,7,4); scene.add(key);
+key.castShadow = true; key.shadow.mapSize.set(2048,2048); key.shadow.bias = -0.0004; key.shadow.normalBias = 0.02;
+Object.assign(key.shadow.camera, { left:-2.5, right:2.5, top:2.5, bottom:-2.5, near:1, far:20 });
+const rim = new THREE.DirectionalLight(0xc8d8ff, 0.8); rim.position.set(-5,3,-4); scene.add(rim);
 scene.add(new THREE.HemisphereLight(0xbfd4ff, 0x080808, 0.5));
 
 /* ---------- load model (GLB or placeholder) ---------- */
@@ -163,12 +169,43 @@ async function loadRobot(){
   loader.setDRACOLoader(draco);
   loader.setMeshoptDecoder(MeshoptDecoder);
   const gltf = await loader.loadAsync(cfg.model, e => { if (e.total) loadbar.style.width = (100*e.loaded/e.total)+'%'; });
-  const root = gltf.scene;
-  // CAD exports are often Z-up and in mm; normalise to ~2.5 units across.
-  const box = new THREE.Box3().setFromObject(root);
-  const s = 2.5 / Math.max(...box.getSize(new THREE.Vector3()).toArray());
-  root.scale.setScalar(s);
-  return root;
+  const model = gltf.scene;
+  if (cfg.upAxis === 'z') model.rotation.x = -Math.PI/2;   // Onshape exports Z-up by default
+  if (cfg.rotateY) model.rotation.z = cfg.rotateY;            // spin to face the camera
+  const wrap = new THREE.Group(); wrap.add(model);
+  // normalise: ~2.5 units across, centred, sitting on y=0
+  let box = new THREE.Box3().setFromObject(wrap);
+  wrap.scale.setScalar(2.5 / Math.max(...box.getSize(new THREE.Vector3()).toArray()));
+  box = new THREE.Box3().setFromObject(wrap);
+  const c = box.getCenter(new THREE.Vector3());
+  wrap.position.set(-c.x, -box.min.y, -c.z);
+  studioMaterials(wrap);
+  return wrap;
+}
+
+// CAD exports are flat and matte. Give them believable finishes.
+function studioMaterials(root){
+  const seen = new Set();
+  root.traverse(o => {
+    if (!o.isMesh) return;
+    o.castShadow = true; o.receiveShadow = true;
+    for (const m of [].concat(o.material)) {
+      if (seen.has(m)) continue; seen.add(m);
+      m.color.convertSRGBToLinear(); // Onshape writes sRGB values where glTF expects linear
+      const hsl = {}; m.color.getHSL(hsl, THREE.SRGBColorSpace);
+      if (m.transparent || m.opacity < 1) {            // polycarbonate
+        m.roughness = 0.1; m.metalness = 0; m.opacity = 0.14; m.depthWrite = false; m.envMapIntensity = 0.35; m.color.set(0xdfe9f2);
+        o.castShadow = false;
+      } else if (hsl.s < 0.12 && hsl.l > 0.55) {        // bare aluminium
+        m.metalness = 0.85; m.roughness = 0.32;
+      } else if (hsl.s < 0.12) {                        // black / grey plastic, motors, belts
+        m.metalness = 0.15; m.roughness = 0.6;
+      } else {                                          // painted / coloured parts
+        m.metalness = 0.1; m.roughness = 0.45;
+      }
+      m.side = THREE.FrontSide; // CAD solids are closed; halves overdraw
+    }
+  });
 }
 
 function buildPlaceholder(){
@@ -217,7 +254,7 @@ function indexSubsystems(root){
   root.traverse(o => {
     if (found.some(f => isAncestor(f.obj, o))) return; // already inside a matched subsystem
     const n = norm(o.name);
-    const k = keys.find(k => n === norm(k) || n.startsWith(norm(k)));
+    const k = keys.find(k => { const m = norm(cfg.subsystems[k].match || k); return n === m || n.startsWith(m); });
     if (k && !found.some(f => f.key === k)) found.push({ key:k, obj:o });
   });
   // keep config order
@@ -248,6 +285,7 @@ function subOf(obj){ for (let o = obj; o; o = o.parent) { const s = subs.find(s 
 /* ---------- explode ---------- */
 const tmpA = new THREE.Vector3(), tmpB = new THREE.Vector3();
 function applyExplode(t){
+  renderer.shadowMap.needsUpdate = true;
   for (const s of subs) {
     const parent = s.obj.parent;
     // convert a world-space offset into the parent's local space
@@ -259,26 +297,24 @@ function applyExplode(t){
 
 /* ---------- isolate / ghost ---------- */
 let active = null, hovered = null;
+const ghostMat = new THREE.MeshBasicMaterial({ color:0x9aa3ad, transparent:true, opacity:0.03, depthWrite:false });
 function setGhost(sub, ghost){
   sub.obj.traverse(o => { if (!o.isMesh) return;
-    for (const m of [].concat(o.material)) {
-      const b = m.userData.base;
-      m.transparent = ghost ? true : b.transparent;
-      m.opacity = ghost ? 0.1 : b.opacity;
-      m.depthWrite = !ghost;
-      m.needsUpdate = true;
-    }
+    if (ghost) { if (!o.userData.realMat) o.userData.realMat = o.material; o.material = ghostMat; o.castShadow = false; }
+    else if (o.userData.realMat) { o.material = o.userData.realMat; o.userData.realMat = null; o.castShadow = !o.material.transparent; }
   });
+  renderer.shadowMap.needsUpdate = true;
 }
 function setGlow(sub, on){
   if (!sub) return;
   sub.obj.traverse(o => { if (!o.isMesh) return;
-    for (const m of [].concat(o.material)) if (m.emissive) m.emissive.set(on ? 0x2a3300 : (m.userData.base.emissive || 0));
+    if (o.material !== ghostMat) for (const m of [].concat(o.material)) if (m.emissive) m.emissive.set(on ? 0x2a3300 : (m.userData.base.emissive || 0));
   });
 }
 function isolate(sub){
   active = (active === sub) ? null : sub;
-  for (const s of subs) setGhost(s, !!active && s !== active);
+  // ghost everything outside the active subsystem, including parts not in any subsystem
+  robot.traverse(o => { if (o.isMesh) setGhost({ obj:o }, !!active && !(o === active.obj || isAncestor(active.obj, o))); });
   document.querySelectorAll('#subs button').forEach(b => b.setAttribute('aria-pressed', String(!!active && b.dataset.key === active.key)));
   const d = document.getElementById('detail');
   if (active) {
@@ -296,7 +332,7 @@ function frame(obj){
   const b = new THREE.Box3().setFromObject(obj);
   const c = b.getCenter(new THREE.Vector3());
   const r = b.getSize(new THREE.Vector3()).length() / 2;
-  const dist = r / Math.sin(THREE.MathUtils.degToRad(camera.fov/2)) * (innerWidth < 760 ? 1.5 : 1.25);
+  const dist = r / Math.sin(THREE.MathUtils.degToRad(camera.fov/2)) * (innerWidth < 760 ? 1.7 : 1.45);
   const dir = camera.position.clone().sub(controls.target).normalize();
   const toPos = c.clone().addScaledVector(dir, dist);
   if (reduceMotion) { controls.target.copy(c); camera.position.copy(toPos); return; }
@@ -311,7 +347,7 @@ function pick(e){
   const r = renderer.domElement.getBoundingClientRect();
   ptr.set(((e.clientX-r.left)/r.width)*2-1, -((e.clientY-r.top)/r.height)*2+1);
   ray.setFromCamera(ptr, camera);
-  const hits = ray.intersectObject(robot, true).filter(h => !active || subOf(h.object) === active || h.object.material.opacity > .5);
+  const hits = ray.intersectObject(robot, true).filter(h => h.object.material !== ghostMat);
   return hits.length ? subOf(hits[0].object) : null;
 }
 renderer.domElement.addEventListener('pointermove', e => {
@@ -363,8 +399,12 @@ const grid = new THREE.GridHelper(12, 48, 0x2a2a2e, 0x16161a);
 grid.position.y = new THREE.Box3().setFromObject(robot).min.y - 0.001;
 grid.material.transparent = true; grid.material.opacity = .6;
 scene.add(grid);
+const shadowFloor = new THREE.Mesh(new THREE.PlaneGeometry(12,12), new THREE.ShadowMaterial({ opacity:.45 }));
+shadowFloor.rotation.x = -Math.PI/2; shadowFloor.position.y = grid.position.y + 0.0005; shadowFloor.receiveShadow = true;
+scene.add(shadowFloor);
+renderer.shadowMap.needsUpdate = true;
 
-camera.position.set(center.x + robotRadius*2.6, center.y + robotRadius*1.4, center.z + robotRadius*3.2);
+camera.position.set(center.x + robotRadius*1.9, center.y + robotRadius*1.05, center.z + robotRadius*2.3);
 controls.target.copy(center);
 controls.minDistance = robotRadius * 0.4;
 controls.maxDistance = robotRadius * 8;
