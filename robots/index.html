@@ -101,6 +101,7 @@
     <button class="reset" id="reset">Show full robot</button>
   </div>
   <div class="hint mono">Drag to rotate · Scroll to zoom<br>Click a part to isolate<br><span id="phNote"></span></div>
+  <div class="panel mono" id="swHint" hidden style="color:var(--accent);line-height:1.7">Your browser is drawing 3D without the graphics card, so this will be slow. Turn on hardware acceleration in your browser settings, then reload.</div>
 </aside>
 
 
@@ -110,6 +111,7 @@ import { OrbitControls } from 'three/addons/controls/OrbitControls.js';
 import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js';
 import { DRACOLoader } from 'three/addons/loaders/DRACOLoader.js';
 import { MeshoptDecoder } from 'three/addons/libs/meshopt_decoder.module.js';
+import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
 import { RoomEnvironment } from 'three/addons/environments/RoomEnvironment.js';
 import { robots } from './robots.js';
 
@@ -127,15 +129,20 @@ document.title = cfg.name + ' — Zain Ali';
 /* ---------- renderer / scene ---------- */
 const stage = document.getElementById('stage');
 const renderer = new THREE.WebGLRenderer({ antialias:true, powerPreference:'high-performance' });
-renderer.setPixelRatio(Math.min(devicePixelRatio, 1.75));
+renderer.setPixelRatio(Math.min(devicePixelRatio, 1.5));
 renderer.setSize(innerWidth, innerHeight);
 renderer.toneMapping = THREE.ACESFilmicToneMapping;
 renderer.toneMappingExposure = 1.0;
 renderer.shadowMap.enabled = true;
-renderer.shadowMap.type = THREE.PCFSoftShadowMap;
+renderer.shadowMap.type = THREE.PCFShadowMap;
 renderer.shadowMap.autoUpdate = false; // static scene: re-render shadows only when parts move
 stage.appendChild(renderer.domElement);
 
+let dirty = true; // render-on-demand flag
+// Detect software rendering (hardware acceleration off): start in low quality and tell the visitor.
+const gpuName = (() => { const gl = renderer.getContext(); const ext = gl.getExtension('WEBGL_debug_renderer_info'); return ext ? gl.getParameter(ext.UNMASKED_RENDERER_WEBGL) : ''; })();
+const softwareGL = /swiftshader|llvmpipe|software|basic render/i.test(gpuName);
+if (softwareGL) { document.getElementById('swHint').hidden = false; renderer.setPixelRatio(1); }
 const scene = new THREE.Scene();
 scene.background = new THREE.Color(0x050506);
 scene.fog = new THREE.Fog(0x050506, 6, 18);
@@ -151,7 +158,7 @@ controls.autoRotateSpeed = 0.6;
 controls.addEventListener('start', () => { controls.autoRotate = false; });
 
 const key = new THREE.DirectionalLight(0xffffff, 2.2); key.position.set(3,7,4); scene.add(key);
-key.castShadow = true; key.shadow.mapSize.set(2048,2048); key.shadow.bias = -0.0004; key.shadow.normalBias = 0.02;
+key.castShadow = true; key.shadow.mapSize.set(1024,1024); key.shadow.bias = -0.0004; key.shadow.normalBias = 0.02;
 Object.assign(key.shadow.camera, { left:-2.5, right:2.5, top:2.5, bottom:-2.5, near:1, far:20 });
 const rim = new THREE.DirectionalLight(0xc8d8ff, 0.8); rim.position.set(-5,3,-4); scene.add(rim);
 scene.add(new THREE.HemisphereLight(0xbfd4ff, 0x080808, 0.5));
@@ -260,6 +267,14 @@ function indexSubsystems(root){
   // keep config order
   found.sort((a,b) => keys.indexOf(a.key) - keys.indexOf(b.key));
 
+  // Performance: a CAD export is hundreds of small meshes = hundreds of draw calls.
+  // Merge each subsystem (and the leftovers) into one mesh per material.
+  if (cfg.model) {
+    for (const f of found) mergeByMaterial(f.obj, () => true);
+    const other = new THREE.Group(); other.name = '__other'; root.add(other); other.updateMatrixWorld(true);
+    mergeByMaterial(root, o => !found.some(f => isAncestor(f.obj, o)), other);
+  }
+
   const all = new THREE.Box3().setFromObject(root);
   all.getCenter(center);
   robotRadius = all.getSize(new THREE.Vector3()).length() / 2;
@@ -279,13 +294,45 @@ function indexSubsystems(root){
     for (const m of [].concat(o.material)) m.userData.base = { opacity:m.opacity, transparent:m.transparent, emissive:m.emissive ? m.emissive.clone() : null };
   });
 }
+function toFloat(attr){
+  if (attr.array instanceof Float32Array && !attr.normalized && !attr.isInterleavedBufferAttribute) return attr;
+  const out = new Float32Array(attr.count * attr.itemSize);
+  for (let i = 0; i < attr.count; i++) for (let j = 0; j < attr.itemSize; j++) out[i*attr.itemSize+j] = attr.getComponent ? attr.getComponent(i,j) : [attr.getX(i),attr.getY(i),attr.getZ(i),attr.getW(i)][j];
+  return new THREE.BufferAttribute(out, attr.itemSize);
+}
+function mergeByMaterial(group, include, target = group){
+  group.updateMatrixWorld(true);
+  const inv = new THREE.Matrix4().copy(target.matrixWorld).invert();
+  const buckets = new Map(), victims = [];
+  group.traverse(o => {
+    if (!o.isMesh || o.isInstancedMesh || !include(o)) return;
+    const g = new THREE.BufferGeometry();
+    for (const name of ['position','normal']) if (o.geometry.attributes[name]) g.setAttribute(name, toFloat(o.geometry.attributes[name]));
+    g.setIndex(o.geometry.index ? Array.from(o.geometry.index.array) : null);
+    if (!g.index) g.setIndex([...Array(g.attributes.position.count).keys()]);
+    g.applyMatrix4(new THREE.Matrix4().multiplyMatrices(inv, o.matrixWorld));
+    if (!g.attributes.normal) g.computeVertexNormals();
+    const m = o.material;
+    if (!buckets.has(m)) buckets.set(m, []);
+    buckets.get(m).push(g); victims.push(o);
+  });
+  for (const o of victims) { o.parent.remove(o); o.geometry.dispose(); }
+  // remove now-empty helper nodes so explode/raycast stay simple
+  for (const [m, geos] of buckets) {
+    const merged = mergeGeometries(geos, false); geos.forEach(g => g.dispose());
+    if (!merged) continue;
+    const mesh = new THREE.Mesh(merged, m);
+    mesh.castShadow = !m.transparent; mesh.receiveShadow = true;
+    target.add(mesh);
+  }
+}
 const isAncestor = (a, o) => { for (let p = o.parent; p; p = p.parent) if (p === a) return true; return false; };
 function subOf(obj){ for (let o = obj; o; o = o.parent) { const s = subs.find(s => s.obj === o); if (s) return s; } return null; }
 
 /* ---------- explode ---------- */
 const tmpA = new THREE.Vector3(), tmpB = new THREE.Vector3();
 function applyExplode(t){
-  renderer.shadowMap.needsUpdate = true;
+  renderer.shadowMap.needsUpdate = true; dirty = true;
   for (const s of subs) {
     const parent = s.obj.parent;
     // convert a world-space offset into the parent's local space
@@ -303,10 +350,11 @@ function setGhost(sub, ghost){
     if (ghost) { if (!o.userData.realMat) o.userData.realMat = o.material; o.material = ghostMat; o.castShadow = false; }
     else if (o.userData.realMat) { o.material = o.userData.realMat; o.userData.realMat = null; o.castShadow = !o.material.transparent; }
   });
-  renderer.shadowMap.needsUpdate = true;
+  renderer.shadowMap.needsUpdate = true; dirty = true;
 }
 function setGlow(sub, on){
   if (!sub) return;
+  dirty = true;
   sub.obj.traverse(o => { if (!o.isMesh) return;
     if (o.material !== ghostMat) for (const m of [].concat(o.material)) if (m.emissive) m.emissive.set(on ? 0x2a3300 : (m.userData.base.emissive || 0));
   });
@@ -415,6 +463,24 @@ if (params.get('part')) { const s = subs.find(s => norm(s.key) === norm(params.g
 
 // pause rendering when the tab is hidden
 let running = true;
+const invalidate = () => { dirty = true; };
+controls.addEventListener('change', invalidate);
+// stop the idle spin after a few seconds so the GPU can rest
+setTimeout(() => { controls.autoRotate = false; }, 9000);
+// adaptive quality: if the first frames are slow, drop resolution, then shadows
+let frames = 0, acc = 0, tier = 0;
+if (softwareGL) { tier = 2; key.castShadow = false; shadowFloor.visible = false; renderer.shadowMap.enabled = false; }
+function perf(dt){
+  if (tier >= 2 || dt > 0.5) return;
+  frames++; acc += dt;
+  if (frames < 45) return;
+  const ms = 1000 * acc / frames; frames = 0; acc = 0;
+  if (ms < 24) { tier = 2; return; }               // smooth enough: stop measuring
+  tier++;
+  if (tier === 1) { renderer.setPixelRatio(1); renderer.setSize(innerWidth, innerHeight); }
+  if (tier === 2) { key.castShadow = false; shadowFloor.visible = false; renderer.shadowMap.enabled = false; }
+  dirty = true;
+}
 document.addEventListener('visibilitychange', () => { running = !document.hidden; if (running) renderer.setAnimationLoop(tick); else renderer.setAnimationLoop(null); });
 const clock = new THREE.Clock();
 function tick(){
@@ -426,8 +492,9 @@ function tick(){
     camera.position.lerpVectors(fly.fromP, fly.toP, k);
     if (fly.t >= 1) fly = null;
   }
-  controls.update();
-  renderer.render(scene, camera);
+  const moved = controls.update();
+  if (moved || fly || dirty) { renderer.render(scene, camera); dirty = false; perf(dt);
+    if (params.has('debug')) document.body.dataset.stats = JSON.stringify({ gpu:gpuName, calls:renderer.info.render.calls, tris:renderer.info.render.triangles, tier, pr:renderer.getPixelRatio() }); }
 }
 renderer.setAnimationLoop(tick);
 // on phones the panel covers the bottom of the screen, so shift the render up
@@ -437,6 +504,7 @@ function fit(){
   else camera.clearViewOffset();
   camera.updateProjectionMatrix();
   renderer.setSize(innerWidth, innerHeight);
+  dirty = true;
 }
 fit();
 addEventListener('resize', fit);
