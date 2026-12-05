@@ -1,0 +1,164 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Robot — Zain Ali</title>
+<meta name="theme-color" content="#050506">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Inter+Tight:wght@400;500;700;800&family=JetBrains+Mono:wght@400;500&display=swap" rel="stylesheet">
+<style>
+  :root { --bg:#050506; --line:rgba(255,255,255,.1); --text:#f4f4f5; --text2:#c4c4cb; --dim:#7d7d86; --accent:#d4ff3a; --pad:clamp(20px,4vw,48px); }
+  * { box-sizing:border-box; }
+  html { scroll-behavior:smooth; }
+  body { margin:0; background:var(--bg); color:var(--text); font-family:'Inter Tight',system-ui,sans-serif; -webkit-font-smoothing:antialiased; }
+  a { color:inherit; text-decoration:none; }
+  img { display:block; max-width:100%; }
+  .mono { font-family:'JetBrains Mono',monospace; font-size:.72rem; letter-spacing:.14em; text-transform:uppercase; color:var(--dim); }
+  .display { font-weight:800; text-transform:uppercase; letter-spacing:-.035em; line-height:.88; margin:0; }
+
+  nav { position:fixed; inset:0 0 auto 0; z-index:20; display:flex; justify-content:space-between; align-items:center; padding:18px var(--pad); mix-blend-mode:difference; }
+  nav a { font-weight:700; font-size:.9rem; }
+
+  /* ---------- hero ---------- */
+  .hero { height:200vh; position:relative; }
+  .hero .pin { position:sticky; top:0; height:100vh; overflow:hidden; display:grid; place-items:center; }
+  .hero h1 { position:absolute; left:0; right:0; text-align:center; top:50%; transform:translateY(-58%); font-size:clamp(3rem,12.5vw,13rem); color:#141418; z-index:0; white-space:nowrap; }
+  .hero .shot { position:relative; z-index:1; width:min(1150px,84vw); margin-top:-12vh; will-change:transform,opacity; }
+  .hero .meta { position:absolute; left:var(--pad); right:var(--pad); bottom:32px; display:flex; justify-content:space-between; gap:24px; align-items:end; z-index:2; }
+  .hero .meta p { max-width:460px; margin:10px 0 0; color:var(--text2); line-height:1.55; }
+  .hero .name { font-size:clamp(2.2rem,6vw,4.5rem); }
+
+  /* ---------- story ---------- */
+  .story { position:relative; display:grid; grid-template-columns:1.35fr 1fr; }
+  .stage { position:sticky; top:0; height:100vh; overflow:hidden; }
+  .stage figure { position:absolute; inset:0; margin:0; display:grid; place-items:center; opacity:0; transform:scale(1.06); transition:opacity .9s ease, transform 1.4s cubic-bezier(.2,.7,.2,1); }
+  .stage figure.on { opacity:1; transform:none; }
+  .stage figure img { width:100%; height:100%; object-fit:contain; padding:6vh 2vw; }
+  .rail { position:absolute; left:var(--pad); top:50%; transform:translateY(-50%); display:flex; flex-direction:column; gap:12px; z-index:2; }
+  .rail a { display:flex; align-items:center; gap:10px; color:var(--dim); transition:color .3s; }
+  .rail a i { width:14px; height:1px; background:currentColor; transition:width .3s; }
+  .rail a.on { color:var(--text); } .rail a.on i { width:32px; background:var(--accent); }
+  .steps { padding:0 var(--pad) 0 0; }
+  .step { min-height:100vh; display:flex; flex-direction:column; justify-content:center; padding:10vh 0; opacity:.25; transition:opacity .6s; }
+  .step.on { opacity:1; }
+  .step h2 { font-size:clamp(2.6rem,6vw,5.5rem); margin:14px 0 22px; }
+  .step p { color:var(--text2); line-height:1.6; font-size:1.05rem; max-width:460px; margin:0; }
+  .specs { display:flex; flex-wrap:wrap; gap:8px; margin-top:26px; }
+  .specs span { border:1px solid var(--line); padding:7px 11px; }
+
+  /* ---------- end ---------- */
+  .end { padding:clamp(80px,10vw,140px) var(--pad); border-top:1px solid var(--line); }
+  .end-head { display:flex; justify-content:space-between; align-items:end; gap:24px; flex-wrap:wrap; margin-bottom:32px; }
+  .end-head p { max-width:400px; color:var(--text2); line-height:1.55; margin:0; }
+  .end h2 { font-size:clamp(2.6rem,8vw,7rem); margin-top:14px; }
+  .viewer { position:relative; height:min(86vh,820px); border:1px solid var(--line); background:#050506; overflow:hidden; }
+  .viewer iframe { position:absolute; inset:0; width:100%; height:100%; border:0; }
+  .vload { position:absolute; inset:0; display:grid; place-items:center; }
+  .btn { display:inline-flex; align-items:center; gap:10px; font-family:'JetBrains Mono',monospace; font-size:.75rem; letter-spacing:.12em; text-transform:uppercase; padding:14px 20px; border:1px solid var(--text); transition:background .2s,color .2s,border-color .2s; }
+  .btn:hover { background:var(--accent); border-color:var(--accent); color:#000; }
+  .btn.ghost { border-color:var(--line); }
+
+  @media (max-width: 860px) {
+    .story { grid-template-columns:1fr; }
+    .stage { height:52vh; z-index:1; background:linear-gradient(var(--bg) 85%, transparent); }
+    .rail { display:none; }
+    .steps { padding:0 var(--pad); }
+    .step { min-height:70vh; padding:4vh 0 10vh; }
+    .hero .meta { flex-direction:column; align-items:flex-start; }
+  }
+  @media (prefers-reduced-motion: reduce) {
+    html { scroll-behavior:auto; }
+    .stage figure { transition:opacity .3s; transform:none !important; }
+  }
+</style>
+</head>
+<body>
+<nav><a href="../index.html#robots">← ZAIN ALI</a><a class="mono" style="color:var(--text)" href="#explore">Interactive 3D ↓</a></nav>
+
+<section class="hero" id="top">
+  <div class="pin">
+    <h1 class="display" id="ghostName"></h1>
+    <img class="shot" id="heroShot" alt="">
+    <div class="meta">
+      <div><div class="mono" id="tags"></div><div class="display name" id="name"></div><p id="intro"></p></div>
+      <div class="mono">Scroll ↓</div>
+    </div>
+  </div>
+</section>
+
+<section class="story">
+  <div class="stage" id="stage"><div class="rail mono" id="rail"></div></div>
+  <div class="steps" id="steps"></div>
+</section>
+
+<section class="end" id="explore">
+  <div class="end-head">
+    <div><div class="mono">Interactive CAD</div><h2 class="display">Take it apart.</h2></div>
+    <p>Drag to rotate, click a subsystem to isolate it, and use the slider to explode the robot.</p>
+  </div>
+  <div class="viewer" id="viewerBox"><div class="mono vload">3D model loads when you get here</div></div>
+  <div style="display:flex; gap:12px; flex-wrap:wrap; justify-content:center; margin-top:28px">
+    <a class="btn ghost" id="end3d" href="#">Open full screen ↗</a>
+    <a class="btn ghost" href="../index.html#robots">Back to portfolio</a>
+  </div>
+</section>
+
+<script type="module">
+import { robots } from './robots.js';
+const id = new URLSearchParams(location.search).get('robot');
+const cfg = robots[id] || robots.frc;
+const robotId = robots[id] ? id : 'frc';
+const dir = cfg.renders || '';
+const reduce = matchMedia('(prefers-reduced-motion: reduce)').matches;
+
+document.title = cfg.name + ' — Zain Ali';
+document.getElementById('ghostName').textContent = cfg.name;
+document.getElementById('name').textContent = cfg.name;
+document.getElementById('tags').textContent = cfg.team + ' · ' + cfg.season;
+document.getElementById('intro').textContent = cfg.intro || '';
+const hero = document.getElementById('heroShot');
+hero.src = dir + cfg.hero; hero.alt = cfg.name + ', full robot';
+document.getElementById('end3d').href = 'index.html?robot=' + robotId;
+// embedded viewer: only load the 3D model when the visitor gets close, so the story stays light
+const box = document.getElementById('viewerBox');
+new IntersectionObserver((es, obs) => { if (es[0].isIntersecting) { obs.disconnect();
+  const f = document.createElement('iframe'); f.title = cfg.name + ' 3D viewer'; f.src = 'index.html?robot=' + robotId + '&embed'; f.allow = 'fullscreen'; box.appendChild(f); } }, { rootMargin:'600px 0px' }).observe(box);
+
+// build steps + stacked images
+const stage = document.getElementById('stage'), steps = document.getElementById('steps'), rail = document.getElementById('rail');
+const keys = (cfg.story || Object.keys(cfg.subsystems)).filter(k => cfg.subsystems[k]);
+keys.forEach((k, i) => {
+  const s = cfg.subsystems[k], n = String(i+1).padStart(2,'0'), total = String(keys.length).padStart(2,'0');
+  const fig = document.createElement('figure');
+  fig.innerHTML = `<img src="${dir + (s.img || k + '.webp')}" alt="${s.label}" ${i > 1 ? 'loading="lazy"' : ''}>`;
+  stage.appendChild(fig);
+  const step = document.createElement('article');
+  step.className = 'step'; step.id = k;
+  step.innerHTML = `<div class="mono">${n} / ${total}</div><h2 class="display"></h2><p></p><div class="specs mono"></div>`;
+  step.querySelector('h2').textContent = s.label;
+  step.querySelector('p').textContent = s.blurb || '';
+  const sp = step.querySelector('.specs'); (s.specs || []).forEach(t => { const e = document.createElement('span'); e.textContent = t; sp.appendChild(e); });
+  steps.appendChild(step);
+  const a = document.createElement('a'); a.href = '#' + k; a.innerHTML = `<i></i>${s.label}`; rail.appendChild(a);
+});
+const figs = [...stage.querySelectorAll('figure')], arts = [...steps.children], links = [...rail.children];
+function activate(i){ figs.forEach((f,j) => f.classList.toggle('on', j === i)); arts.forEach((a,j) => a.classList.toggle('on', j === i)); links.forEach((a,j) => a.classList.toggle('on', j === i)); }
+activate(0);
+// the step whose middle is closest to the viewport centre wins
+const io = new IntersectionObserver(es => { es.forEach(e => { if (e.isIntersecting) activate(arts.indexOf(e.target)); }); }, { rootMargin:'-45% 0px -45% 0px' });
+arts.forEach(a => io.observe(a));
+
+// hero: robot rises and shrinks a little as you scroll, name fades
+const heroSec = document.querySelector('.hero'), ghost = document.getElementById('ghostName');
+function onScroll(){
+  const r = heroSec.getBoundingClientRect(), p = Math.min(1, Math.max(0, -r.top / (r.height - innerHeight)));
+  if (!reduce) hero.style.transform = `translateY(${-p*6}vh) scale(${1 - p*0.12})`;
+  hero.style.opacity = String(1 - Math.max(0, p - 0.6) * 2.5);
+  ghost.style.opacity = String(1 - p);
+}
+addEventListener('scroll', () => requestAnimationFrame(onScroll), { passive:true }); onScroll();
+</script>
+</body>
+</html>
