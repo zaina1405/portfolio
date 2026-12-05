@@ -13,6 +13,8 @@ export const robots = {
     // Swap these for Fusion renders: same names, any of .webp/.png/.jpg.
     renders: 'renders/paperweight/',
     hero: 'full.webp',
+    // spinning versions: spin/full/000-047.webp (hero, scrubbed by scroll) and spin/<subsystem>.webm/.mp4 loops
+    spin: { dir: 'spin/', heroFrames: 48 },
     intro: 'Team 6632\'s robot for the 2026 REBUILT season. Swerve base, pivoting roller intake, indexer, flywheel shooter and a telescoping climber.',
     story: ['drivetrain', 'intake', 'indexer', 'hopper', 'shooter', 'climber'],
     // `match` = start of the sub-assembly name in the Onshape export
