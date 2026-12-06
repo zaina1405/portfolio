@@ -33,7 +33,8 @@ export const robots = {
     name: 'Ornamental',
     team: 'FTC Team 22150 · Northview Robotics',
     season: '2025–2026 · DECODE',
-    model: null, // e.g. 'models/ornamental.glb'
+    model: 'models/ornamental.glb',
+    upAxis: 'z',
     // no renders yet: story.html shows placeholders. Set renders/hero/spin like the FRC entry once they exist.
     renders: null,
     intro: 'Our rookie FTC robot, designed and built in one semester. Mecanum base, rubber-band ground intake, a colour-sorting spindexer and an adjustable-hood shooter that scores from anywhere on the field.',
@@ -43,7 +44,7 @@ export const robots = {
       drivetrain: { label: 'Drivetrain', specs: ['Mecanum', '435 RPM goBILDA', '3D-printed index plates'], blurb: 'Mecanum so we can strafe and turn while lining up the ground intake, and it resists being pushed better than omni. Backing into game pieces vectored them away from the intake, so we printed index plates that steer them back in.' },
       intake:     { label: 'Intake', specs: ['~1200 RPM', 'Rubber-band rollers', 'HTD belts'], blurb: 'A ground intake from day one, geared up from 435 to about 1200 RPM. Rubber bands on printed hubs stretch at speed and grip the ball better than rollers, and a second set of compliant wheels hands it off to the spindexer.' },
       spindexer:  { label: 'Spindexer', specs: ['6× REV Color Sensor V3', 'PETG noodles', '435 RPM'], blurb: 'Sorts by colour and indexes into the shooter in one mechanism. The thin "noodles" kept breaking and catching in the balls, so we iterated the geometry and reprinted in PETG at higher infill.' },
-      feed:       { label: 'Shooter feed', specs: ['Passive transfer arm', 'No servo'], blurb: 'A passive arm instead of a servo kicker: it folds back while the spindexer sorts, then locks as a ramp into the shooter. Arm height was the key trade-off between smooth feeding and fast cycling.' },
+      feed:       { match: 'Assembly 1', label: 'Shooter feed', specs: ['Passive transfer arm', 'No servo'], blurb: 'A passive arm instead of a servo kicker: it folds back while the spindexer sorts, then locks as a ramp into the shooter. Arm height was the key trade-off between smooth feeding and fast cycling.' },
       shooter:    { label: 'Shooter', specs: ['6000 RPM flywheel', 'Servo-driven hood', 'Rear backspin roller'], blurb: 'An adjustable hood lets us score from different distances. A rear roller and foil-taped hood cut the backspin that bounced balls out, and swappable back blocks made compression quick to tune.' },
       software:   { label: 'Software & sensors', specs: ['Custom sort algorithm', 'AprilTag pose correction', 'Webcam'], blurb: 'Colour sensors track what is in each pod, and our sort algorithm lines up the Motif pattern on its own so the driver can just drive. A webcam reads the Motif and uses AprilTags to correct odometry drift.' }
     },
