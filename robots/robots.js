@@ -14,7 +14,7 @@ export const robots = {
     renders: 'renders/paperweight/',
     hero: 'full.webp',
     // Turntables made from real Fusion renders. One ring of frames per camera height, lowest first:
-    // spin/<name>/ring-00.bin (that ring's .webp frames back to back). Drag sideways to spin, up/down to tilt between rings.
+    // spin/<name>/r00-0.webp ... (frames 12 to a sheet). Drag sideways to spin, up/down to tilt between rings.
     // hero rings are 5° apart (72 frames = 5° steps, one ring has 36); subsystem rings are 10° apart.
     spin: { dir: 'spin/', hero: [72, 36, 72, 72, 72, 72, 72, 72, 72], start: 3,
       subs: { drivetrain: 5, intake: 6, indexer: 6, hopper: 6, shooter: 5, climber: 4 } },
