@@ -13,8 +13,9 @@ export const robots = {
     // Swap these for Fusion renders: same names, any of .webp/.png/.jpg.
     renders: 'renders/paperweight/',
     hero: 'full.webp',
-    // spinning versions: spin/full/000-047.webp (hero, scrubbed by scroll) and spin/<subsystem>.webm/.mp4 loops
-    spin: { dir: 'spin/', heroFrames: 48 },
+    // hero turntable: real Fusion renders, one ring of frames per camera height (spin/ring-<name>/000.webp...)
+    // drag left/right to spin, up/down to tilt between rings. Subsystem loops: spin/<subsystem>.webm/.mp4
+    spin: { dir: 'spin/', rings: [['low', 72], ['mid', 36], ['high', 72]], startRing: 1, startAngle: 0.5 },
     intro: 'Team 6632\'s robot for the 2026 REBUILT season. Swerve base, pivoting roller intake, indexer, flywheel shooter and a telescoping climber.',
     story: ['drivetrain', 'intake', 'indexer', 'hopper', 'shooter', 'climber'],
     // `match` = start of the sub-assembly name in the Onshape export
@@ -31,14 +32,22 @@ export const robots = {
   ftc: {
     name: 'Ornamental',
     team: 'FTC Team 22150',
-    season: '2025 · DECODE',
+    season: '2025–2026 · DECODE',
     model: null, // e.g. 'models/ornamental.glb'
+    // no renders yet: story.html shows placeholders. Set renders/hero/spin like the FRC entry once they exist.
+    renders: null,
+    intro: 'Team 22150\'s robot for the 2025–2026 DECODE season. Placeholder text: a sentence on what the robot does and what you\'re proudest of.',
+    story: ['drivetrain', 'intake', 'elevator', 'climber', 'electronics', 'iteration'],
     subsystems: {
-      drivetrain: { label: 'Drivetrain', blurb: 'Mecanum or tank, motors, and frame.' },
-      intake:     { label: 'Intake',     blurb: 'Describe the intake.' },
-      elevator:   { label: 'Lift',       blurb: 'Describe the lift / arm.' },
-      climber:    { label: 'Hang',       blurb: 'Describe the end-game mechanism.' },
-      electronics:{ label: 'Electronics',blurb: 'Control Hub, wiring, and layout.' }
+      drivetrain: { label: 'Drivetrain', specs: ['Spec', 'Spec'], blurb: 'Placeholder: drivetrain type, motors, and frame.' },
+      intake:     { label: 'Intake',     specs: ['Spec', 'Spec'], blurb: 'Placeholder: how the intake grabs game pieces.' },
+      elevator:   { label: 'Lift',       specs: ['Spec', 'Spec'], blurb: 'Placeholder: the lift or arm.' },
+      climber:    { label: 'Hang',       specs: ['Spec', 'Spec'], blurb: 'Placeholder: the end-game mechanism.' },
+      electronics:{ label: 'Electronics',specs: ['Control Hub'],  blurb: 'Placeholder: Control Hub, wiring and layout.' }
+    },
+    // story-only steps that aren't CAD sub-assemblies
+    extraSteps: {
+      iteration:  { label: 'V1 → V2', specs: ['Flipped intake'], blurb: 'Placeholder: why the team flipped the intake between versions, and what it fixed.' }
     }
   }
 };

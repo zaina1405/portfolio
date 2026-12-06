@@ -9,7 +9,7 @@
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link href="https://fonts.googleapis.com/css2?family=Inter+Tight:wght@400;500;700;800&family=JetBrains+Mono:wght@400;500&display=swap" rel="stylesheet">
 <style>
-  :root { --bg:#050506; --line:rgba(255,255,255,.1); --text:#f4f4f5; --text2:#c4c4cb; --dim:#7d7d86; --accent:#d4ff3a; --pad:clamp(20px,4vw,48px); }
+  :root { --bg:#080809; --line:rgba(255,255,255,.1); --text:#f4f4f5; --text2:#c4c4cb; --dim:#7d7d86; --accent:#d4ff3a; --pad:clamp(20px,4vw,48px); }
   * { box-sizing:border-box; }
   html { scroll-behavior:smooth; }
   body { margin:0; background:var(--bg); color:var(--text); font-family:'Inter Tight',system-ui,sans-serif; -webkit-font-smoothing:antialiased; }
@@ -25,10 +25,16 @@
   .hero { height:260vh; position:relative; }
   .hero .pin { position:sticky; top:0; height:100vh; overflow:hidden; display:grid; place-items:center; }
   .hero h1 { position:absolute; left:0; right:0; text-align:center; top:50%; transform:translateY(-58%); font-size:clamp(3rem,12.5vw,13rem); color:#141418; z-index:0; white-space:nowrap; }
-  .hero .shot { position:relative; z-index:1; width:min(1150px,84vw); margin-top:-12vh; will-change:transform,opacity; }
+  .hero .shot { position:relative; z-index:1; width:min(1150px,84vw); margin-top:-12vh; will-change:transform,opacity; cursor:grab; touch-action:pan-y; mix-blend-mode:lighten; -webkit-mask-image:linear-gradient(90deg,transparent,#000 10%,#000 90%,transparent); mask-image:linear-gradient(90deg,transparent,#000 10%,#000 90%,transparent); }
+  .hero .shot.drag { cursor:grabbing; }
+  .hero .hint { position:absolute; left:50%; top:calc(50% + min(330px,26vw)); transform:translateX(-50%); z-index:2; color:var(--dim); transition:opacity .6s; pointer-events:none; }
   .hero .meta { position:absolute; left:var(--pad); right:var(--pad); bottom:32px; display:flex; justify-content:space-between; gap:24px; align-items:end; z-index:2; }
   .hero .meta p { max-width:460px; margin:10px 0 0; color:var(--text2); line-height:1.55; }
   .hero .name { font-size:clamp(2.2rem,6vw,4.5rem); }
+
+  .ph { position:absolute; inset:8vh 3vw 22vh; border:1px dashed rgba(255,255,255,.14); display:grid; place-items:center; text-align:center; background:radial-gradient(ellipse at 50% 60%, rgba(255,255,255,.045), transparent 65%); }
+  .ph b { display:block; font-family:'Inter Tight',sans-serif; font-weight:800; font-size:clamp(2rem,5vw,4.5rem); letter-spacing:-.04em; color:#1d1d22; margin-top:10px; text-transform:uppercase; }
+  .ph span { color:var(--dim); }
 
   /* ---------- story ---------- */
   .story { position:relative; display:grid; grid-template-columns:1.35fr 1fr; }
@@ -81,6 +87,7 @@
   <div class="pin">
     <h1 class="display" id="ghostName"></h1>
     <canvas class="shot" id="heroShot" width="1280" height="800" role="img"></canvas>
+    <div class="mono hint" id="hint">← Drag to spin · up/down to tilt →</div>
     <div class="meta">
       <div><div class="mono" id="tags"></div><div class="display name" id="name"></div><p id="intro"></p></div>
       <div class="mono">Scroll ↓</div>
@@ -120,12 +127,59 @@ document.getElementById('tags').textContent = cfg.team + ' · ' + cfg.season;
 document.getElementById('intro').textContent = cfg.intro || '';
 const hero = document.getElementById('heroShot'), hctx = hero.getContext('2d');
 hero.setAttribute('aria-label', cfg.name + ', full robot');
-// hero: a turntable you scrub with the scroll wheel (falls back to the still image)
-const spin = cfg.spin, heroFrames = [];
-function drawHero(i){ const im = heroFrames[i] || heroFrames.find(Boolean); if (im && im.complete) hctx.drawImage(im, 0, 0, hero.width, hero.height); }
-if (spin && spin.heroFrames) {
-  for (let i = 0; i < spin.heroFrames; i++) { const im = new Image(); im.src = dir + spin.dir + 'full/' + String(i).padStart(3,'0') + '.webp'; if (i === 0) im.onload = () => drawHero(0); heroFrames.push(im); }
-} else { const im = new Image(); im.onload = () => drawHero(0); im.src = dir + cfg.hero; heroFrames.push(im); }
+// hero: a turntable made of real renders. Drag sideways to spin, up/down to move between camera heights.
+// Each position shows one real frame (no blending, which ghosts); when you let go it eases onto the nearest frame.
+const spin = cfg.spin, rings = [];
+let ang = spin && spin.startAngle || 0, tilt = 0, vel = 0, scrollAng = 0, dragging = false, last = null, need = true, shown = '';
+if (spin && spin.rings) {
+  spin.rings.forEach(([name, n]) => rings.push({ n, frames: Array.from({ length: n }, () => null), name }));
+  tilt = spin.startRing || 0;
+  const load = (r, i) => { const im = new Image(); im.decoding = 'async'; im.onload = () => { rings[r].frames[i] = im; need = true; };
+    im.src = dir + spin.dir + 'ring-' + rings[r].name + '/' + String(i).padStart(3, '0') + '.webp'; };
+  // starting ring first, every 4th frame so a spin works early; then fill in; then the other rings
+  const order = [tilt, ...rings.map((_, r) => r).filter(r => r !== tilt)];
+  order.forEach(r => { const n = rings[r].n; for (let s = 4; s >= 1; s = s >> 1) for (let i = 0; i < n; i += s) if (s === 4 || i % (s * 2)) load(r, i); });
+} else if (cfg.hero) { rings.push({ n: 1, frames: [null] }); const im = new Image(); im.onload = () => { rings[0].frames[0] = im; need = true; }; im.src = dir + cfg.hero; }
+else { // no renders yet: draw a placeholder card so the layout still reads
+  rings.push({ n: 1, frames: [null] });
+  const c = document.createElement('canvas'); c.width = hero.width; c.height = hero.height; const x = c.getContext('2d');
+  const g = x.createRadialGradient(640, 470, 40, 640, 470, 520); g.addColorStop(0, 'rgba(255,255,255,.06)'); g.addColorStop(1, 'rgba(255,255,255,0)');
+  x.fillStyle = g; x.fillRect(0, 0, 1280, 800);
+  x.setLineDash([8, 8]); x.strokeStyle = 'rgba(255,255,255,.16)'; x.lineWidth = 2; x.strokeRect(250, 220, 780, 440);
+  x.fillStyle = '#7d7d86'; x.font = '500 22px "JetBrains Mono", monospace'; x.textAlign = 'center'; x.fillText('RENDERS COMING SOON', 640, 448);
+  rings[0].frames[0] = { src: 'placeholder', canvas: c };
+}
+// nearest loaded frame to a fractional position in a ring
+function pick(ring, f){ const n = ring.n, c = Math.round(f); for (let d = 0; d <= n / 2; d++) { const a = ring.frames[((c - d) % n + n) % n]; if (a) return a; const b = ring.frames[(c + d) % n]; if (b) return b; } return null; }
+function drawHero(){
+  const ring = rings[Math.round(tilt)] || rings[0], a = ang + scrollAng, f = (((a % 1) + 1) % 1) * ring.n;
+  const im = pick(ring, f); if (!im) return;
+  const key = im.src; if (key === shown) return; shown = key;
+  hctx.clearRect(0, 0, hero.width, hero.height); hctx.drawImage(im.canvas || im, 0, 0, hero.width, hero.height);
+}
+const maxTilt = rings.length - 1, hint = document.getElementById('hint');
+if (rings.length < 2) hint.remove();
+hero.addEventListener('pointerdown', e => { if (rings[0].n < 2) return; dragging = true; last = e; vel = 0; hero.setPointerCapture(e.pointerId); hero.classList.add('drag'); if (hint) hint.style.opacity = 0; });
+hero.addEventListener('pointermove', e => { if (!dragging) return;
+  const dx = e.clientX - last.clientX, dy = e.clientY - last.clientY, w = hero.clientWidth;
+  const d = -dx / w * 0.9; ang += d; vel = d;
+  if (e.pointerType === 'mouse') tilt = Math.min(maxTilt, Math.max(0, tilt + dy / hero.clientHeight * 2.2));
+  last = e; need = true; });
+const up = () => { dragging = false; hero.classList.remove('drag'); };
+hero.addEventListener('pointerup', up); hero.addEventListener('pointercancel', up);
+// small idle drift until someone grabs it, and a little momentum after letting go
+let touched = false; hero.addEventListener('pointerdown', () => { touched = true; }, { once: true });
+(function loop(){
+  if (!dragging) {
+    if (Math.abs(vel) > 1e-4) { ang += vel; vel *= 0.92; need = true; }
+    else if (!touched && !reduce && rings[0].n > 1) { ang += 0.0008; need = true; }
+    else { // settle tilt onto a ring
+      const tr = Math.round(tilt); if (Math.abs(tilt - tr) > 1e-3) { tilt += (tr - tilt) * 0.2; need = true; }
+    }
+  }
+  if (need) { need = false; drawHero(); }
+  requestAnimationFrame(loop);
+})();
 document.getElementById('end3d').href = 'index.html?robot=' + robotId;
 // embedded viewer: only load the 3D model when the visitor gets close, so the story stays light
 const box = document.getElementById('viewerBox');
@@ -134,14 +188,18 @@ new IntersectionObserver((es, obs) => { if (es[0].isIntersecting) { obs.disconne
 
 // build steps + stacked images
 const stage = document.getElementById('stage'), steps = document.getElementById('steps'), rail = document.getElementById('rail');
-const keys = (cfg.story || Object.keys(cfg.subsystems)).filter(k => cfg.subsystems[k]);
+const all = Object.assign({}, cfg.subsystems, cfg.extraSteps || {});
+const keys = (cfg.story || Object.keys(cfg.subsystems)).filter(k => all[k]);
 keys.forEach((k, i) => {
-  const s = cfg.subsystems[k], n = String(i+1).padStart(2,'0'), total = String(keys.length).padStart(2,'0');
+  const s = all[k], n = String(i+1).padStart(2,'0'), total = String(keys.length).padStart(2,'0');
   const fig = document.createElement('figure');
   const still = dir + (s.img || k + '.webp');
-  fig.innerHTML = spin
+  fig.innerHTML = !cfg.renders
+    ? `<div class="ph"><div><span class="mono">Render coming soon</span><b></b></div></div>`
+    : spin
     ? `<video muted loop playsinline preload="${i < 2 ? 'auto' : 'none'}" poster="${dir + spin.dir + k}.webp" aria-label="${s.label}"><source src="${dir + spin.dir + k}.webm" type="video/webm"><source src="${dir + spin.dir + k}.mp4" type="video/mp4"></video>`
     : `<img src="${still}" alt="${s.label}" ${i > 1 ? 'loading="lazy"' : ''}>`;
+  if (!cfg.renders) fig.querySelector('b').textContent = s.label;
   stage.appendChild(fig);
   const step = document.createElement('article');
   step.className = 'step'; step.id = k;
@@ -165,7 +223,7 @@ arts.forEach(a => io.observe(a));
 const heroSec = document.querySelector('.hero'), ghost = document.getElementById('ghostName'), meta = document.querySelector('.hero .meta');
 function onScroll(){
   const r = heroSec.getBoundingClientRect(), p = Math.min(1, Math.max(0, -r.top / (r.height - innerHeight)));
-  if (heroFrames.length > 1 && !reduce) drawHero(Math.min(heroFrames.length - 1, Math.floor(p / 0.85 * heroFrames.length)));
+  if (!reduce) { scrollAng = p * 0.5; need = true; }
   if (!reduce) hero.style.transform = `scale(${1 - Math.max(0, p - 0.7) * 0.4})`;
   hero.style.opacity = String(1 - Math.max(0, p - 0.85) * 6.6);
   ghost.style.opacity = String(1 - p);
