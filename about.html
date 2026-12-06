@@ -29,38 +29,35 @@
 
 <!-- EXPERIENCE -->
 <main>
-<!-- ABOUT -->
 <section class="block page-top" id="about">
-  <div class="wrap about">
-    <div class="rv">
-      <div class="mono">About</div>
-      <p class="lead" style="margin-top:24px">Hey, my name is Zain. Ever since I was little, I've been obsessed with robots, engines, automation, basically anything that moved. I'd take things apart just to see how they worked, not always successfully putting them back together. That curiosity stuck, and now I finally get to build the things I used to dream about.</p>
-      <div class="facts">
-        <div><span class="mono">School</span><b>Lassonde School of Engineering</b></div>
-        <div><span class="mono">Based in</span><b>Toronto, ON</b></div>
-        <div><span class="mono">Focus</span><b>Robotics · Hardware · Mechanical · Automation</b></div>
-        <div><span class="mono">Goal</span><b>An engineering role in my focus areas</b></div>
+  <div class="wrap">
+    <div class="mono rv">About</div>
+    <h1 class="about-hero rv">I build robots, and the hardware and software around them.</h1>
+    <div class="about-cols">
+      <div class="about-bio rv">
+        <p>I'm Zain, an engineering student at Lassonde, York University, based in Toronto.</p>
+        <p>Most of my time goes into competition robotics. I was one of two captains of FRC Team 6632 for two seasons, working on design, fabrication and programming and running a budget of over $35k. I also co-founded FTC Team 22150.</p>
+        <p>Outside of robotics I design my own hardware, like a custom macropad with a PCB I laid out in KiCad, and a maze-solving robot that took first place at UofT RSX SEEK.</p>
       </div>
-    </div>
-    <div class="tile headshot rv">
-      <img src="images/about-headshot.jpg" alt="Zain Ali" loading="lazy" onerror="this.outerHTML='<span class=&quot;mono&quot; style=&quot;position:absolute;inset:0;display:flex;align-items:center;justify-content:center&quot;>Headshot coming soon</span>'">
+      <dl class="about-facts rv">
+        <div><dt class="mono">School</dt><dd>Lassonde School of Engineering, York University</dd></div>
+        <div><dt class="mono">Based in</dt><dd>Toronto, ON</dd></div>
+        <div><dt class="mono">Teams</dt><dd>FRC 6632 · FTC 22150</dd></div>
+        <div><dt class="mono">Looking for</dt><dd>Engineering roles in robotics, hardware and mechanical design</dd></div>
+      </dl>
     </div>
   </div>
 </section>
 
-<!-- SKILLS -->
-<section class="block" id="skills">
+<section class="block" id="toolbox">
   <div class="wrap">
-    <div class="sec-head rv">
-      <div><div class="mono">Toolbox</div><h2 class="display" style="margin-top:14px">Skills</h2></div>
+    <div class="tb-head rv">
+      <h2 class="tb-title">Toolbox</h2>
+      <p>Every tool here is tied to something I built. Pick a project to see what went into it, or a tool to see where I used it.</p>
     </div>
-    <div class="skills rv">
-      <div><span class="mono">CAD &amp; Design</span><ul><li>Onshape</li><li>Fusion 360</li><li>SolidWorks</li><li>AutoCAD</li></ul></div>
-      <div><span class="mono">Hardware</span><ul><li>KiCad</li><li>Soldering</li><li>Arduino</li><li>ESP32</li><li>3D Printing</li></ul></div>
-      <div><span class="mono">Manufacturing</span><ul><li>CAM / CNC</li><li>Lathe</li><li>Mill</li><li>Laser Cutting</li><li>MIG Welding</li></ul></div>
-      <div><span class="mono">Languages</span><ul><li>Python</li><li>Java</li><li>C++</li></ul></div>
-      <div><span class="mono">Tools</span><ul><li>Git / GitHub</li><li>Docker</li><li>Linux / Bash</li><li>Claude Code</li></ul></div>
-      <div><span class="mono">Soft skills</span><ul><li>Leadership</li><li>Teamwork</li><li>Project Management</li><li>Public Speaking</li></ul></div>
+    <div class="tb rv" id="tb">
+      <ol class="tb-projects" id="tbProjects" aria-label="Projects"></ol>
+      <div class="tb-tools" id="tbTools" aria-label="Tools"></div>
     </div>
   </div>
 </section>
@@ -98,6 +95,7 @@
 </footer>
 
 <script src="js/site.js"></script>
+<script src="js/toolbox.js"></script>
 <script data-goatcounter="https://zainali822.goatcounter.com/count" async src="//gc.zgo.at/count.js"></script>
 </body>
 </html>
