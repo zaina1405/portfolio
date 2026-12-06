@@ -13,8 +13,9 @@ export const robots = {
     // Swap these for Fusion renders: same names, any of .webp/.png/.jpg.
     renders: 'renders/paperweight/',
     hero: 'full.webp',
-    // spinning versions: spin/full/000-047.webp (hero, scrubbed by scroll) and spin/<subsystem>.webm/.mp4 loops
-    spin: { dir: 'spin/', heroFrames: 48 },
+    // hero turntable: real Fusion renders, one ring of frames per camera height (spin/ring-<name>/000.webp...)
+    // drag left/right to spin, up/down to tilt between rings. Subsystem loops: spin/<subsystem>.webm/.mp4
+    spin: { dir: 'spin/', rings: [['low', 72], ['mid', 36], ['high', 72]], startRing: 1, startAngle: 0.5 },
     intro: 'Team 6632\'s robot for the 2026 REBUILT season. Swerve base, pivoting roller intake, indexer, flywheel shooter and a telescoping climber.',
     story: ['drivetrain', 'intake', 'indexer', 'hopper', 'shooter', 'climber'],
     // `match` = start of the sub-assembly name in the Onshape export
