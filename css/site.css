@@ -58,6 +58,7 @@ section.block { padding:clamp(90px,12vw,160px) 0; border-top:1px solid var(--lin
 .bento .p0 { grid-column:span 4; } .bento .p1 { grid-column:span 2; }
 .bento .p2 { grid-column:span 2; } .bento .p3 { grid-column:span 4; }
 .bento .tile .desc { color:var(--text2); font-size:.92rem; line-height:1.5; margin:8px 0 0; max-width:520px; }
+.bento .p4 { grid-column:span 3; }
 .bento .soon { grid-column:span 3; min-height:160px; padding:22px; display:flex; flex-direction:column; justify-content:space-between; }
 .bento .soon h3 { margin:0; font-weight:700; font-size:1.3rem; }
 .bento .soon p { margin:6px 0 0; color:var(--dim); font-size:.92rem; }
