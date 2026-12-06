@@ -13,9 +13,11 @@ export const robots = {
     // Swap these for Fusion renders: same names, any of .webp/.png/.jpg.
     renders: 'renders/paperweight/',
     hero: 'full.webp',
-    // hero turntable: real Fusion renders, one ring of frames per camera height (spin/ring-<name>/000.webp...)
-    // drag left/right to spin, up/down to tilt between rings. Subsystem loops: spin/<subsystem>.webm/.mp4
-    spin: { dir: 'spin/', rings: [['low', 72], ['mid', 36], ['high', 72]], startRing: 1, startAngle: 0.5 },
+    // Turntables made from real Fusion renders. One ring of frames per camera height, lowest first:
+    // spin/<name>/ring-00/000.webp ... Drag sideways to spin, up/down to tilt between rings.
+    // hero rings are 5° apart (72 frames = 5° steps, one ring has 36); subsystem rings are 10° apart.
+    spin: { dir: 'spin/', hero: [72, 36, 72, 72, 72, 72, 72, 72, 72], start: 3,
+      subs: { drivetrain: 5, intake: 6, indexer: 6, hopper: 6, shooter: 5, climber: 4 } },
     intro: 'Team 6632\'s robot for the 2026 REBUILT season. Swerve base, pivoting roller intake, indexer, flywheel shooter and a telescoping climber.',
     story: ['drivetrain', 'intake', 'indexer', 'hopper', 'shooter', 'climber'],
     // `match` = start of the sub-assembly name in the Onshape export
@@ -35,8 +37,10 @@ export const robots = {
     season: '2025–2026 · DECODE',
     model: 'models/ornamental.glb',
     upAxis: 'z',
-    // no renders yet: story.html shows placeholders. Set renders/hero/spin like the FRC entry once they exist.
-    renders: null,
+    renders: 'renders/ornamental/',
+    hero: 'full.webp',
+    spin: { dir: 'spin/', hero: [72, 72, 72, 72, 72, 72, 72, 72, 72, 72, 72], start: 6,
+      subs: { drivetrain: 6, intake: 6, spindexer: 6, shooter: 6 } },
     intro: 'Our rookie FTC robot, designed and built in one semester. Mecanum base, rubber-band ground intake, a colour-sorting spindexer and an adjustable-hood shooter that scores from anywhere on the field.',
     story: ['drivetrain', 'intake', 'spindexer', 'shooter', 'software', 'iteration'],
     // text from the team's engineering portfolio
