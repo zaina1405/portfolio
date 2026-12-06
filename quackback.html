@@ -3,8 +3,8 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<title>Quackback — Zain Ali</title>
-<meta name="description" content="Quackback: learn by teaching Sam, an AI duck who plays a confused student. A team project by Zain Ali and four teammates.">
+<title>QuackBack — Zain Ali</title>
+<meta name="description" content="QuackBack: learn by teaching Sam, an AI duck who plays a confused student. A team project by Zain Ali and four teammates.">
 <meta name="theme-color" content="#050506">
 <link rel="preload" href="fonts/instrument-sans-latin-wght-normal.woff2" as="font" type="font/woff2" crossorigin>
 <link rel="preload" href="fonts/inter-tight-latin-wght-normal.woff2" as="font" type="font/woff2" crossorigin>
@@ -32,14 +32,17 @@
 <section class="block page-top proj-hero">
   <div class="wrap">
     <a class="mono back-link rv" href="index.html#projects">← Projects</a>
-    <h1 class="display rv">Quackback</h1>
+    <h1 class="display rv qb-h1"><img class="qb-mark" src="images/quackback-mark.svg" alt="">QuackBack</h1>
     <p class="proj-lede rv">Learn by teaching Sam, a confused duck student who asks the hard questions.</p>
     <div class="proj-meta rv">
       <span class="mono">Team project · 5 people</span>
       <span class="mono">FastAPI · OpenAI · Web Speech API · Render</span>
       <a class="btn" href="https://github.com/zaina1405/Quackback" target="_blank" rel="noopener">GitHub ↗</a>
     </div>
-    <div class="tile proj-shot rv"><img src="images/quackback-hero.jpg" alt="A rubber duck beside an open notebook of plant sketches"></div>
+    <figure class="proj-shot-wrap rv">
+      <div class="tile proj-shot"><video class="tile-video" autoplay muted loop playsinline preload="metadata" poster="images/quackback-demo-poster.jpg" aria-label="Screen recording of a QuackBack study session: picking a topic, teaching Sam, and Sam's quiz"><source src="videos/quackback-demo.webm" type="video/webm"><source src="videos/quackback-demo.mp4" type="video/mp4"></video></div>
+      <figcaption class="mono">Teaching Sam about photosynthesis in the app's demo mode, which uses sample replies.</figcaption>
+    </figure>
   </div>
 </section>
 
@@ -47,7 +50,7 @@
   <div class="wrap proj-two">
     <h2 class="tb-title rv">The idea</h2>
     <div class="proj-text rv">
-      <p>Explaining something out loud is one of the best ways to find out whether you really understand it. Most AI study tools explain things to you. Quackback flips that: you teach the AI.</p>
+      <p>Explaining something out loud is one of the best ways to find out whether you really understand it. Most AI study tools explain things to you. QuackBack flips that: you teach the AI.</p>
       <p>You pick a topic and start talking. Sam, an AI playing a curious but confused student, only "learns" what you actually say. Sam asks why and how, asks for examples, repeats vague parts back to you, and sometimes says something slightly wrong to see if you catch it.</p>
     </div>
   </div>
