@@ -133,25 +133,8 @@ document.getElementById('intro').textContent = cfg.intro || '';
 const hero = document.getElementById('heroShot');
 hero.setAttribute('aria-label', cfg.name + ', full robot');
 const spin = cfg.spin, pad = (n, w) => String(n).padStart(w, '0');
-const spinUrl = name => r => dir + spin.dir + name + '/ring-' + pad(r, 2) + '.bin';
-// each ring is one file: its frames' .webp files back to back. Read it as it streams in and hand
-// out each frame as soon as it has fully arrived (a webp is a RIFF chunk: 'RIFF', u32 size, data).
-async function streamFrames(url, onFrame) {
-  const res = await fetch(url); if (!res.ok) return;
-  const rd = res.body.getReader(); let buf = new Uint8Array(0), idx = 0;
-  for (;;) {
-    const { done, value } = await rd.read();
-    if (value) { const n = new Uint8Array(buf.length + value.length); n.set(buf); n.set(value, buf.length); buf = n; }
-    let at = 0;
-    while (buf.length - at >= 8) {
-      const size = (buf[at + 4] | buf[at + 5] << 8 | buf[at + 6] << 16 | buf[at + 7] << 24) >>> 0, end = at + 8 + size + (size & 1);
-      if (end > buf.length) break;
-      onFrame(idx++, new Blob([buf.subarray(at, end)], { type: 'image/webp' })); at = end;
-    }
-    buf = buf.slice(at);
-    if (done) break;
-  }
-}
+// frames come 12 to a sheet (4 across, 3 down): spin/<name>/r<ring>-<sheet>.webp
+const spinUrl = name => (r, k) => dir + spin.dir + name + '/r' + pad(r, 2) + '-' + k + '.webp';
 
 // A turntable made of real renders: one ring of frames per camera height, lowest first.
 // Drag sideways to spin, up/down (mouse) to move between heights. Each position shows one real
@@ -161,15 +144,19 @@ function turntable(canvas, counts, url, o = {}) {
   const ctx = canvas.getContext('2d'), max = counts.length - 1;
   const t = { rings: counts.map(n => ({ n, frames: Array(n).fill(null) })), ang: o.angle || 0, extra: 0,
     tilt: o.start ?? (max >> 1), vel: 0, need: true, active: !o.lazy, touched: false, dragging: false, shown: null, started: false };
-  const ring = r => streamFrames(url(r), (i, blob) => { if (i >= t.rings[r].n) return;
-    const im = new Image(); im.onload = () => { t.rings[r].frames[i] = im; t.need = true; }; im.src = URL.createObjectURL(blob); });
+  const ring = r => { const n = t.rings[r].n; for (let k = 0; k * 12 < n; k++) {
+    const im = new Image(); im.decoding = 'async';
+    im.onload = () => { const w = im.naturalWidth / 4, h = im.naturalHeight / 3;
+      for (let p = 0; p < 12 && k * 12 + p < n; p++) t.rings[r].frames[k * 12 + p] = { im, x: (p % 4) * w, y: (p >> 2) * h, w, h };
+      t.need = true; };
+    im.src = url(r, k); } };
   // the ring you start on first; the other heights a moment later
   t.load = () => { if (t.started) return; t.started = true; const s0 = Math.round(t.tilt); ring(s0);
     setTimeout(() => t.rings.forEach((_, r) => { if (r !== s0) ring(r); }), 1200); };
   // nearest loaded frame to a fractional position in a ring
   const pick = (rg, f) => { const n = rg.n, c = Math.round(f); for (let d = 0; d <= n / 2; d++) { const x = rg.frames[((c - d) % n + n) % n]; if (x) return x; const y = rg.frames[(c + d) % n]; if (y) return y; } return null; };
   t.draw = () => { const rg = t.rings[Math.round(t.tilt)], a = t.ang + t.extra, im = pick(rg, (((a % 1) + 1) % 1) * rg.n);
-    if (!im || im === t.shown) return; t.shown = im; ctx.clearRect(0, 0, canvas.width, canvas.height); ctx.drawImage(im, 0, 0, canvas.width, canvas.height); };
+    if (!im || im === t.shown) return; t.shown = im; ctx.clearRect(0, 0, canvas.width, canvas.height); ctx.drawImage(im.im, im.x, im.y, im.w, im.h, 0, 0, canvas.width, canvas.height); };
   let last = null;
   canvas.addEventListener('pointerdown', e => { t.dragging = t.touched = true; last = e; t.vel = 0; canvas.setPointerCapture(e.pointerId); canvas.classList.add('drag'); if (o.onGrab) o.onGrab(); });
   canvas.addEventListener('pointermove', e => { if (!t.dragging) return;
