@@ -99,11 +99,18 @@ section.block { padding:clamp(90px,12vw,160px) 0; border-top:1px solid var(--lin
 .contact .row { display:flex; justify-content:space-between; gap:32px; flex-wrap:wrap; margin-top:48px; padding-top:24px; border-top:1px solid var(--line); }
 .contact a.big { font-size:clamp(1.2rem,2.6vw,2rem); font-weight:500; border-bottom:1px solid var(--line); padding-bottom:4px; transition:border-color .2s,color .2s; }
 .contact a.big:hover { color:var(--accent); border-color:var(--accent); }
-.socials { display:flex; gap:10px; flex-wrap:wrap; }
-.calendars { margin-top:48px; color:var(--dim); font-size:.92rem; line-height:1.55; max-width:620px; }
-.calendars a { color:var(--text2); border-bottom:1px solid var(--line); }
-footer { padding:28px 0 40px; }
-footer .wrap { display:flex; justify-content:space-between; gap:16px; flex-wrap:wrap; }
+.socials { display:flex; gap:10px; flex-wrap:wrap; align-self:flex-start; align-items:flex-start; }
+.site-foot { border-top:1px solid var(--line); padding:clamp(56px,8vw,96px) 0 32px; }
+.foot-grid { display:grid; grid-template-columns:2fr 1fr 1fr; gap:40px; }
+.foot-id p { color:var(--text2); line-height:1.55; max-width:360px; margin:14px 0 18px; }
+.foot-mail { border-bottom:1px solid var(--line); padding-bottom:2px; transition:color .2s,border-color .2s; }
+.foot-mail:hover { color:var(--accent); border-color:var(--accent); }
+.site-foot ul { list-style:none; margin:14px 0 0; padding:0; display:grid; gap:10px; }
+.site-foot ul a { color:var(--text2); transition:color .2s; }
+.site-foot ul a:hover { color:var(--text); }
+.foot-base { display:flex; justify-content:space-between; gap:16px; flex-wrap:wrap; margin-top:clamp(48px,7vw,80px); padding-top:20px; border-top:1px solid var(--line); }
+.foot-base a:hover { color:var(--text); }
+@media (max-width:720px){ .foot-grid { grid-template-columns:1fr 1fr; } .foot-id { grid-column:1 / -1; } }
 
 /* reveal */
 .rv { opacity:0; transform:translateY(32px); transition:opacity .9s cubic-bezier(.2,.7,.2,1), transform .9s cubic-bezier(.2,.7,.2,1); }
