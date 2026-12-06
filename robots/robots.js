@@ -37,12 +37,11 @@ export const robots = {
     // no renders yet: story.html shows placeholders. Set renders/hero/spin like the FRC entry once they exist.
     renders: null,
     intro: 'Team 22150\'s robot for the 2025–2026 DECODE season. Placeholder text: a sentence on what the robot does and what you\'re proudest of.',
-    story: ['drivetrain', 'intake', 'elevator', 'climber', 'electronics', 'iteration'],
+    story: ['drivetrain', 'intake', 'elevator', 'electronics', 'iteration'],
     subsystems: {
       drivetrain: { label: 'Drivetrain', specs: ['Spec', 'Spec'], blurb: 'Placeholder: drivetrain type, motors, and frame.' },
       intake:     { label: 'Intake',     specs: ['Spec', 'Spec'], blurb: 'Placeholder: how the intake grabs game pieces.' },
       elevator:   { label: 'Lift',       specs: ['Spec', 'Spec'], blurb: 'Placeholder: the lift or arm.' },
-      climber:    { label: 'Hang',       specs: ['Spec', 'Spec'], blurb: 'Placeholder: the end-game mechanism.' },
       electronics:{ label: 'Electronics',specs: ['Control Hub'],  blurb: 'Placeholder: Control Hub, wiring and layout.' }
     },
     // story-only steps that aren't CAD sub-assemblies
