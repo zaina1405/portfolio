@@ -133,7 +133,25 @@ document.getElementById('intro').textContent = cfg.intro || '';
 const hero = document.getElementById('heroShot');
 hero.setAttribute('aria-label', cfg.name + ', full robot');
 const spin = cfg.spin, pad = (n, w) => String(n).padStart(w, '0');
-const spinUrl = name => (r, i) => dir + spin.dir + name + '/ring-' + pad(r, 2) + '/' + pad(i, 3) + '.webp';
+const spinUrl = name => r => dir + spin.dir + name + '/ring-' + pad(r, 2) + '.bin';
+// each ring is one file: its frames' .webp files back to back. Read it as it streams in and hand
+// out each frame as soon as it has fully arrived (a webp is a RIFF chunk: 'RIFF', u32 size, data).
+async function streamFrames(url, onFrame) {
+  const res = await fetch(url); if (!res.ok) return;
+  const rd = res.body.getReader(); let buf = new Uint8Array(0), idx = 0;
+  for (;;) {
+    const { done, value } = await rd.read();
+    if (value) { const n = new Uint8Array(buf.length + value.length); n.set(buf); n.set(value, buf.length); buf = n; }
+    let at = 0;
+    while (buf.length - at >= 8) {
+      const size = (buf[at + 4] | buf[at + 5] << 8 | buf[at + 6] << 16 | buf[at + 7] << 24) >>> 0, end = at + 8 + size + (size & 1);
+      if (end > buf.length) break;
+      onFrame(idx++, new Blob([buf.subarray(at, end)], { type: 'image/webp' })); at = end;
+    }
+    buf = buf.slice(at);
+    if (done) break;
+  }
+}
 
 // A turntable made of real renders: one ring of frames per camera height, lowest first.
 // Drag sideways to spin, up/down (mouse) to move between heights. Each position shows one real
@@ -143,9 +161,9 @@ function turntable(canvas, counts, url, o = {}) {
   const ctx = canvas.getContext('2d'), max = counts.length - 1;
   const t = { rings: counts.map(n => ({ n, frames: Array(n).fill(null) })), ang: o.angle || 0, extra: 0,
     tilt: o.start ?? (max >> 1), vel: 0, need: true, active: !o.lazy, touched: false, dragging: false, shown: null, started: false };
-  const get = (r, i) => { const im = new Image(); im.decoding = 'async'; im.onload = () => { t.rings[r].frames[i] = im; t.need = true; }; im.src = url(r, i); };
-  // starting ring first, every 4th frame so a spin works early, then fill in; the other rings a moment later
-  const ring = r => { const n = t.rings[r].n; for (let s = 4; s >= 1; s >>= 1) for (let i = 0; i < n; i += s) if (s === 4 || i % (s * 2)) get(r, i); };
+  const ring = r => streamFrames(url(r), (i, blob) => { if (i >= t.rings[r].n) return;
+    const im = new Image(); im.onload = () => { t.rings[r].frames[i] = im; t.need = true; }; im.src = URL.createObjectURL(blob); });
+  // the ring you start on first; the other heights a moment later
   t.load = () => { if (t.started) return; t.started = true; const s0 = Math.round(t.tilt); ring(s0);
     setTimeout(() => t.rings.forEach((_, r) => { if (r !== s0) ring(r); }), 1200); };
   // nearest loaded frame to a fractional position in a ring
