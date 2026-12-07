@@ -57,13 +57,18 @@
   .placeholder-note { color:var(--accent); }
 
   @media (max-width: 760px) {
-    aside { top:auto; bottom:0; right:0; left:0; width:auto; gap:0; max-height:46vh; overflow:auto; }
+    aside { top:auto; bottom:0; right:0; left:0; width:auto; gap:0; max-height:34vh; overflow:auto; }
     .panel { border-left:none; border-right:none; }
-    .title { bottom:auto; top:64px; left:20px; }
-    .title h1 { font-size:clamp(2.4rem,14vw,4rem); }
+    .title { bottom:auto; top:58px; left:20px; max-width:none; right:20px; }
+    .title .row { gap:10px; }
+    #season { display:none; }
+    .title h1 { font-size:clamp(2rem,11vw,3.2rem); }
     .hint { display:none; }
-    #motion { top:auto; bottom:46vh; left:0; right:0; width:auto; padding:10px 14px; border-left:none; border-right:none; }
-    #motionBtns { flex-direction:row; flex-wrap:wrap; }
+    /* phones: one row of mechanism buttons that scrolls sideways, so the model keeps most of the screen */
+    #motion { top:auto; bottom:34vh; left:0; right:0; width:auto; padding:10px 0 10px 14px; border-left:none; border-right:none; gap:8px; }
+    #motionBtns { flex-direction:row; flex-wrap:nowrap; overflow-x:auto; scrollbar-width:none; padding-right:14px; -webkit-overflow-scrolling:touch; }
+    #motionBtns::-webkit-scrollbar { display:none; }
+    #motionBtns .reset { flex:none; padding:8px 10px; font-size:.64rem; }
     header { padding:16px 20px; }
   }
   body.embed header, body.embed .title { display:none !important; }
@@ -73,7 +78,7 @@
   body.embed .subs button { padding-top:6px; padding-bottom:6px; }
   body.embed #zoomHint { display:block; }
   #zoomHint { display:none; position:fixed; left:16px; bottom:16px; z-index:5; }
-  @media (max-width:760px){ body.embed aside { top:auto; right:0; width:auto; max-height:40vh; } body.embed #motion { top:auto; bottom:40vh; left:0; width:auto; } body.embed #zoomHint { display:none; } }
+  @media (max-width:760px){ body.embed aside { top:auto; right:0; width:auto; max-height:34vh; } body.embed #motion { top:auto; bottom:34vh; left:0; width:auto; } body.embed #zoomHint { display:none; } }
   body.clean header, body.clean aside, body.clean #motion, body.clean .title, body.clean #loader { display:none !important; }
 </style>
 <script type="importmap">
@@ -582,7 +587,10 @@ function frame(obj, instant){
   const b = new THREE.Box3().setFromObject(obj);
   const c = b.getCenter(new THREE.Vector3());
   const r = b.getSize(new THREE.Vector3()).length() / 2;
-  const dist = r / Math.sin(THREE.MathUtils.degToRad(camera.fov/2)) * (params.has('clean') ? 0.85 : innerWidth < 760 ? 1.7 : 1.45);
+  // phones are portrait and only the top ~half is free of panels: fit to whichever of the width or that strip is tighter
+  const vf = THREE.MathUtils.degToRad(camera.fov / 2), hf = Math.atan(Math.tan(vf) * innerWidth / innerHeight);
+  const half = innerWidth < 760 && !params.has('clean') ? Math.min(hf, Math.atan(Math.tan(vf) * 0.5)) : vf;
+  const dist = r / Math.sin(half) * (params.has('clean') ? 0.85 : innerWidth < 760 ? 1.05 : 1.45);
   const dir = camera.position.clone().sub(controls.target).normalize();
   const toPos = c.clone().addScaledVector(dir, dist);
   if (reduceMotion || instant) { controls.target.copy(c); camera.position.copy(toPos); controls.update(); dirty = true; return; }
@@ -675,6 +683,7 @@ if (params.has('clean')) {
     camera.position.copy(controls.target).add(off); controls.update(); dirty = true;
   }
 } else if (params.get('part')) { const s = subs.find(s => norm(s.key) === norm(params.get('part'))); if (s) isolate(s); }
+else if (innerWidth < 760) frame(robot, true);   // phones: pull back so the whole robot fits the narrow screen
 
 // pause rendering when the tab is hidden
 let running = true;
