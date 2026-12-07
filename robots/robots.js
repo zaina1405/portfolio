@@ -30,7 +30,10 @@ export const robots = {
       // climber is modelled retracted; t=0 is the top of its 9.5" travel
       { key: 'climber', on: 'Retract climber', off: 'Extend climber', seconds: 1.4, start: 1, auto: false, within: '6632-26-34000A',
         parts: [{ match: ['occurrence of Tube 1"x1"x12.13"', 'occurrence of Outside Climb Hook Plate', 'occurrence of Inside Climb Hook Plate',
-          'occurrence of Wall Climb Hook Spacer', 'occurrence of Middle Climb Hook Spacer', 'Thrifty Telescoping Tube Slider'], slide: { dir: [0, 0, 1], stowed: 0.2413 } }] }
+          'occurrence of Wall Climb Hook Spacer', 'occurrence of Middle Climb Hook Spacer', 'Thrifty Telescoping Tube Slider'], slide: { dir: [0, 0, 1], stowed: 0.2413 } }] },
+      // spin: degrees per second at full speed; each roller turns about its own centre
+      { key: 'rollers', on: 'Run intake', off: 'Stop intake', spin: 900, within: '6632-26-32200A',
+        parts: [{ match: ['Tube Roller System'], rotate: { axis: [1, 0, 0] } }] }
     ],
     intro: 'Team 6632\'s robot for the 2026 REBUILT season. Swerve base, pivoting roller intake, indexer, flywheel shooter and a telescoping climber.',
     story: ['drivetrain', 'intake', 'indexer', 'hopper', 'shooter', 'climber'],
@@ -49,18 +52,20 @@ export const robots = {
     name: 'Ornamental',
     team: 'FTC Team 22150 · Northview Robotics',
     season: '2025–2026 · DECODE',
-    model: 'models/ornamental-parts.glb',
+    model: 'models/ornamental.glb',   // exported from the Fusion assembly (V2: flipped shooter, number plates)
     upAxis: 'z',
     renders: 'renders/ornamental/',
     hero: 'full.webp',
     spin: { dir: 'spin/', hero: [72, 72, 72, 72, 72, 72, 72, 72, 72, 72, 72], start: 6,
       subs: { drivetrain: 6, intake: 6, spindexer: 6, shooter: 6 } },
-    // from the Onshape mates: spindexer Revolute 1 (Base <> pulley), shooter Revolute 1 (Moving Hood, -15 to 0 deg)
+    // pivots from the Onshape mates (spindexer Revolute 1, hood Revolute 1, -15 to 0 deg); V2 turned the shooter 180 deg
     motions: [
       { key: 'spindexer', on: 'Index spindexer', index: 120, seconds: 0.8, within: '00_Spindexer',
-        parts: [{ match: ['Pod', 'occurrence of Base', 'Socket button head screw'], rotate: { axis: [0, 0, 1], pivot: [0, 0.064, 0.058], stowed: 0 } }] },
+        parts: [{ match: ['Rotor'], rotate: { axis: [0, 0, 1], pivot: [0, 0.064, 0.058], stowed: 0 } }] },
       { key: 'hood', on: 'Raise hood', off: 'Lower hood', seconds: 1.0, within: 'Shooter',
-        parts: [{ match: ['Moving Hood'], rotate: { axis: [1, 0, 0], pivot: [0, 0.0856, 0.2614], stowed: -15 } }] }
+        parts: [{ match: ['Moving Hood'], rotate: { axis: [-1, 0, 0], pivot: [0, -0.0856, 0.2614], stowed: -15 } }] },
+      { key: 'rollers', on: 'Run intake', off: 'Stop intake', spin: 900, within: 'Intake Assembly',
+        parts: [{ match: ['Intake Spin'], rotate: { axis: [1, 0, 0] } }] }
     ],
     intro: 'Our rookie FTC robot, designed and built in one semester. Mecanum base, rubber-band ground intake, a colour-sorting spindexer and an adjustable-hood shooter that scores from anywhere on the field.',
     story: ['drivetrain', 'intake', 'spindexer', 'shooter', 'software', 'iteration'],
