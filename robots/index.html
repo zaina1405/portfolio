@@ -189,7 +189,13 @@ async function loadRobot(){
   draco.setDecoderPath('./vendor/three/jsm/libs/draco/');
   loader.setDRACOLoader(draco);
   loader.setMeshoptDecoder(MeshoptDecoder);
-  const gltf = await loader.loadAsync(cfg.model, e => { if (e.total) loadbar.style.width = (100*e.loaded/e.total)+'%'; });
+  let gltf;
+  try { gltf = await loader.loadAsync(cfg.model, e => { if (e.total) loadbar.style.width = (100*e.loaded/e.total)+'%'; }); }
+  catch (err) { // hosts that won't serve .glb files get a base64 copy as a JS module (models/<name>.glb.js)
+    const b64 = (await import('./' + cfg.model + '.js')).default;
+    const bin = Uint8Array.from(atob(b64), c => c.charCodeAt(0));
+    gltf = await loader.parseAsync(bin.buffer, './' + cfg.model.replace(/[^/]*$/, ''));
+  }
   const model = gltf.scene;
   if (cfg.upAxis === 'z') model.rotation.x = -Math.PI/2;   // Onshape exports Z-up by default
   if (cfg.rotateY) model.rotation.z = cfg.rotateY;            // spin to face the camera
