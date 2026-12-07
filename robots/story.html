@@ -38,12 +38,15 @@
 
   /* ---------- story ---------- */
   .story { position:relative; display:grid; grid-template-columns:1.35fr 1fr; }
-  .stage { position:sticky; top:0; height:100vh; overflow:hidden; }
+  .stage { position:sticky; top:0; height:100vh; overflow:hidden; background:var(--bg); }
   .stage figure { position:absolute; inset:0; margin:0; display:grid; place-items:center; opacity:0; transform:scale(1.06); transition:opacity .9s ease, transform 1.4s cubic-bezier(.2,.7,.2,1); }
   .stage figure.on { opacity:1; transform:none; }
   .stage figure { pointer-events:none; }
   .stage figure.on { pointer-events:auto; }
-  .stage figure canvas { width:100%; height:100%; object-fit:contain; padding:8vh 3vw 22vh; cursor:grab; touch-action:pan-y; }
+  .stage figure canvas { width:100%; height:100%; object-fit:contain; padding:14vh 7vw 26vh; mix-blend-mode:lighten; cursor:grab; touch-action:pan-y; transition:transform .45s cubic-bezier(.2,.7,.2,1); }
+  .stage figure.zoom canvas { transform:scale(1.7); }
+  .stage .zbtn { position:absolute; right:3vw; bottom:17vh; z-index:2; background:none; border:1px solid var(--line); color:var(--text2); padding:8px 12px; cursor:pointer; letter-spacing:.12em; text-transform:uppercase; font-size:.7rem; }
+  .stage .zbtn:hover { border-color:var(--text); color:var(--text); }
   .stage figure canvas.drag { cursor:grabbing; }
   .stage .fhint { position:absolute; left:50%; bottom:17vh; transform:translateX(-50%); color:var(--dim); white-space:nowrap; transition:opacity .6s; pointer-events:none; }
   .stage figure img, .stage figure video { width:100%; height:100%; object-fit:contain; padding:8vh 3vw 22vh; }
@@ -147,6 +150,7 @@ function turntable(canvas, counts, url, o = {}) {
   const ring = r => { const n = t.rings[r].n; for (let k = 0; k * 12 < n; k++) {
     const im = new Image(); im.decoding = 'async';
     im.onload = () => { const w = im.naturalWidth / 4, h = im.naturalHeight / 3;
+      if (!t.sized) { t.sized = true; canvas.width = w; canvas.height = h; ctx.imageSmoothingQuality = 'high'; t.shown = null; }
       for (let p = 0; p < 12 && k * 12 + p < n; p++) t.rings[r].frames[k * 12 + p] = { im, x: (p % 4) * w, y: (p >> 2) * h, w, h };
       t.need = true; };
     im.src = url(r, k); } };
@@ -155,21 +159,16 @@ function turntable(canvas, counts, url, o = {}) {
     setTimeout(() => t.rings.forEach((_, r) => { if (r !== s0) ring(r); }), 1200); };
   // nearest loaded frame to a fractional position in a ring
   const pick = (rg, f) => { const n = rg.n, c = Math.round(f); for (let d = 0; d <= n / 2; d++) { const x = rg.frames[((c - d) % n + n) % n]; if (x) return x; const y = rg.frames[(c + d) % n]; if (y) return y; } return null; };
-  // blend the two nearest heights so tilting reads as one smooth move instead of jumps
-  t.draw = () => { const a = t.ang + t.extra, fa = ((a % 1) + 1) % 1, r0 = Math.floor(t.tilt), r1 = Math.min(max, r0 + 1), f = t.tilt - r0;
-    const A = pick(t.rings[r0], fa * t.rings[r0].n), B = f > 0.02 && r1 !== r0 ? pick(t.rings[r1], fa * t.rings[r1].n) : null;
-    const key = A && (B ? A.im.src + A.x + A.y + '|' + B.im.src + B.x + B.y + '|' + f.toFixed(2) : A);
-    if (!A || key === t.shown) return; t.shown = key; ctx.clearRect(0, 0, canvas.width, canvas.height);
-    ctx.globalAlpha = 1; ctx.drawImage(A.im, A.x, A.y, A.w, A.h, 0, 0, canvas.width, canvas.height);
-    if (B) { ctx.globalAlpha = f; ctx.drawImage(B.im, B.x, B.y, B.w, B.h, 0, 0, canvas.width, canvas.height); ctx.globalAlpha = 1; } };
+  t.draw = () => { const rg = t.rings[Math.round(t.tilt)], a = t.ang + t.extra, im = pick(rg, (((a % 1) + 1) % 1) * rg.n);
+    if (!im || im === t.shown) return; t.shown = im; ctx.clearRect(0, 0, canvas.width, canvas.height); ctx.drawImage(im.im, im.x, im.y, im.w, im.h, 0, 0, canvas.width, canvas.height); };
   let last = null;
   canvas.addEventListener('pointerdown', e => { t.dragging = t.touched = true; last = e; t.vel = 0; canvas.setPointerCapture(e.pointerId); canvas.classList.add('drag'); if (o.onGrab) o.onGrab(); });
   canvas.addEventListener('pointermove', e => { if (!t.dragging) return;
-    const dx = e.clientX - last.clientX, dy = e.clientY - last.clientY, d = -dx / canvas.clientWidth * 0.9;
+    const dx = e.clientX - last.clientX, dy = e.clientY - last.clientY, d = dx / canvas.clientWidth * 0.9;
     t.ang += d; t.vel = d;
     if (e.pointerType === 'mouse') t.tilt = Math.min(max, Math.max(0, t.tilt + dy / canvas.clientHeight * Math.max(2.2, max * 1.2)));
     last = e; t.need = true; });
-  const up = () => { t.dragging = false; canvas.classList.remove('drag'); };
+  const up = () => { t.dragging = false; t.lastUp = performance.now(); canvas.classList.remove('drag'); };
   canvas.addEventListener('pointerup', up); canvas.addEventListener('pointercancel', up);
   if (!o.lazy) t.load();
   spins.push(t); return t;
@@ -178,7 +177,8 @@ function turntable(canvas, counts, url, o = {}) {
   for (const t of spins) { if (!t.active) continue;
     if (!t.dragging) {
       if (Math.abs(t.vel) > 1e-4) { t.ang += t.vel; t.vel *= 0.92; t.need = true; }
-      else if (!t.touched && !reduce) { t.ang += 0.0008; t.need = true; } // small idle drift until someone grabs it
+      else if (!reduce && (!t.touched || performance.now() - t.lastUp > 5000)) { t.drift = Math.min(1, (t.drift || 0) + 0.02); t.ang += 0.0008 * t.drift; t.need = true; } // idle spin, back 5 s after a drag
+      else t.drift = 0;
       const tr = Math.round(t.tilt); if (Math.abs(t.tilt - tr) > 1e-3) { t.tilt += (tr - t.tilt) * 0.2; t.need = true; }
     }
     if (t.need) { t.need = false; t.draw(); }
@@ -215,7 +215,14 @@ keys.forEach((k, i) => {
   const fig = document.createElement('figure');
   const n3d = spin && spin.subs && spin.subs[k];
   if (n3d) {
-    fig.innerHTML = `<canvas width="960" height="600" role="img"></canvas><div class="mono fhint">← Drag to spin · up/down to tilt →</div>`;
+    fig.innerHTML = `<canvas width="960" height="600" role="img"></canvas><div class="mono fhint">← Drag to spin · up/down to tilt →</div><button class="mono zbtn" type="button">+ Zoom</button>`;
+    // zoom in on the part; the zoomed view follows the cursor so you can look around
+    const zb = fig.querySelector('.zbtn'), cv = fig.querySelector('canvas');
+    const setZoom = on => { fig.classList.toggle('zoom', on); zb.textContent = on ? '− Zoom' : '+ Zoom'; if (!on) cv.style.transformOrigin = ''; };
+    zb.addEventListener('click', () => setZoom(!fig.classList.contains('zoom')));
+    cv.addEventListener('dblclick', () => setZoom(!fig.classList.contains('zoom')));
+    cv.addEventListener('pointermove', e => { if (!fig.classList.contains('zoom') || e.buttons) return; const r = fig.getBoundingClientRect();
+      cv.style.transformOrigin = `${(e.clientX - r.left) / r.width * 100}% ${(e.clientY - r.top) / r.height * 100}%`; });
     const c = fig.querySelector('canvas'); c.setAttribute('aria-label', s.label);
     subT[i] = turntable(c, Array(n3d).fill(36), spinUrl(k), { lazy: true, onGrab: () => { fig.querySelector('.fhint').style.opacity = 0; } });
   } else fig.innerHTML = cfg.renders && s.img
