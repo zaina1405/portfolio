@@ -155,8 +155,13 @@ function turntable(canvas, counts, url, o = {}) {
     setTimeout(() => t.rings.forEach((_, r) => { if (r !== s0) ring(r); }), 1200); };
   // nearest loaded frame to a fractional position in a ring
   const pick = (rg, f) => { const n = rg.n, c = Math.round(f); for (let d = 0; d <= n / 2; d++) { const x = rg.frames[((c - d) % n + n) % n]; if (x) return x; const y = rg.frames[(c + d) % n]; if (y) return y; } return null; };
-  t.draw = () => { const rg = t.rings[Math.round(t.tilt)], a = t.ang + t.extra, im = pick(rg, (((a % 1) + 1) % 1) * rg.n);
-    if (!im || im === t.shown) return; t.shown = im; ctx.clearRect(0, 0, canvas.width, canvas.height); ctx.drawImage(im.im, im.x, im.y, im.w, im.h, 0, 0, canvas.width, canvas.height); };
+  // blend the two nearest heights so tilting reads as one smooth move instead of jumps
+  t.draw = () => { const a = t.ang + t.extra, fa = ((a % 1) + 1) % 1, r0 = Math.floor(t.tilt), r1 = Math.min(max, r0 + 1), f = t.tilt - r0;
+    const A = pick(t.rings[r0], fa * t.rings[r0].n), B = f > 0.02 && r1 !== r0 ? pick(t.rings[r1], fa * t.rings[r1].n) : null;
+    const key = A && (B ? A.im.src + A.x + A.y + '|' + B.im.src + B.x + B.y + '|' + f.toFixed(2) : A);
+    if (!A || key === t.shown) return; t.shown = key; ctx.clearRect(0, 0, canvas.width, canvas.height);
+    ctx.globalAlpha = 1; ctx.drawImage(A.im, A.x, A.y, A.w, A.h, 0, 0, canvas.width, canvas.height);
+    if (B) { ctx.globalAlpha = f; ctx.drawImage(B.im, B.x, B.y, B.w, B.h, 0, 0, canvas.width, canvas.height); ctx.globalAlpha = 1; } };
   let last = null;
   canvas.addEventListener('pointerdown', e => { t.dragging = t.touched = true; last = e; t.vel = 0; canvas.setPointerCapture(e.pointerId); canvas.classList.add('drag'); if (o.onGrab) o.onGrab(); });
   canvas.addEventListener('pointermove', e => { if (!t.dragging) return;
