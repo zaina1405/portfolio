@@ -509,7 +509,7 @@ function stepMotions(dt){
 }
 function buildMotionUI(){
   if (!motions.length) return;
-  if (/debug/.test(location.search)) { window.__m = motions; window.THREE = THREE; window.__v = { scene, camera, controls, renderer, redraw: () => { dirty = true; } }; }
+  if (/debug/.test(location.search)) { window.__m = motions; window.THREE = THREE; window.__v = { scene, camera, controls, renderer, redraw: () => { dirty = true; }, balls, get shot(){ return shot; } }; }
   if (/debug/.test(location.search)) console.log('motions', motions.map(m => m.key + ':' + m.parts.length + ':' + m.parts.map(p => p.axis && p.axis.toArray().map(v => v.toFixed(1)).join('/')).join(' ')).join(' | '));
   const box = document.getElementById('motionBtns'); document.getElementById('motion').hidden = false;
   const followers = m => motions.filter(f => f.follows === m.key);
@@ -524,7 +524,12 @@ function buildMotionUI(){
     if (m.index) {
       b.textContent = m.on;
       m.label = () => { m.from = m.from + (m.to - m.from) * ease(m.t); m.to += m.index; m.t = 0; };
-      b.addEventListener('click', m.label); box.appendChild(b); continue;
+      b.addEventListener('click', () => { if (!shot) m.label(); }); box.appendChild(b);
+      if (cfg.shoot && cfg.shoot.cycle === m.key && balls.length) {
+        const sb = document.createElement('button'); sb.className = 'reset'; shootBtn = sb;
+        sb.addEventListener('click', shoot); box.appendChild(sb); shootLabel();
+      }
+      continue;
     }
     m.label = label;
     b.addEventListener('click', () => { if (followers(m).length) toggle(m); else { m.goal = m.goal ? 0 : 1; label(); } });
@@ -534,6 +539,119 @@ function buildMotionUI(){
   // play once in order (cfg stage), like a robot enabling: deploy, spin up, feed
   if (!reduceMotion) motions.filter(m => m.auto !== false && !m.follows).forEach((m, i) =>
     setTimeout(() => { if (followers(m).length) { if (!m.want) toggle(m); return; } if (!m.index) m.goal = m.start ? 0 : 1; m.label(); }, 900 + (m.at ?? i * 0.5) * 1000));   // at: seconds into the sequence
+}
+
+/* ---------- shooting (cfg.shoot) ----------
+   No physics: the ball at the feed pod rises into the shooter, rides round the flywheel under the hood,
+   leaves along the tangent where the hood's rear roller sits (so the hood angle changes the shot) and fades out.
+   Everything here is in CAD coordinates (metres, Z up), like the motions. */
+const balls = []; let shot = null, shootBtn = null, cadRoot = null;
+function setupShots(root){
+  const S = cfg.shoot; if (!S) return;
+  cadRoot = root.children[0] || root; root.updateMatrixWorld(true);
+  let scope = null; cadRoot.traverse(o => { if (!scope && norm(o.name) === norm(S.within)) scope = o; });
+  if (!scope) return;
+  // the export merges each colour into one mesh: split it back into one mesh per ball (connected pieces)
+  for (const mesh of scope.children.filter(o => o.isMesh && S.balls.test(o.material.name))) {
+    const g = mesh.geometry, pos = g.attributes.position, n = pos.count, idx = g.index.array;
+    const par = new Int32Array(n).map((_, i) => i), f = i => { while (par[i] !== i) { par[i] = par[par[i]]; i = par[i]; } return i; };
+    const seen = new Map();
+    for (let i = 0; i < n; i++) { const k = Math.round(pos.getX(i)*1e4) + ',' + Math.round(pos.getY(i)*1e4) + ',' + Math.round(pos.getZ(i)*1e4); if (seen.has(k)) par[f(i)] = f(seen.get(k)); else seen.set(k, i); }
+    for (let i = 0; i < idx.length; i += 3) { const a = f(idx[i]); par[f(idx[i+1])] = a; par[f(idx[i+2])] = a; }
+    const groups = new Map();
+    for (let i = 0; i < idx.length; i += 3) { const r = f(idx[i]); if (!groups.has(r)) groups.set(r, []); groups.get(r).push(idx[i], idx[i+1], idx[i+2]); }
+    for (const tri of groups.values()) {
+      if (tri.length < 300) continue;   // a stray sliver, not a ball
+      const bg = new THREE.BufferGeometry();
+      for (const [k, a] of Object.entries(g.attributes)) bg.setAttribute(k, a);
+      bg.setIndex(tri);
+      const bb = new THREE.Box3(), v = new THREE.Vector3(); for (const i of tri) bb.expandByPoint(v.fromBufferAttribute(pos, i));
+      bg.boundingBox = bb; bg.boundingSphere = bb.getBoundingSphere(new THREE.Sphere());
+      const mat = mesh.material.clone(); mat.userData.base = mesh.material.userData.base;
+      const b = new THREE.Mesh(bg, mat); b.castShadow = mesh.castShadow; b.receiveShadow = true;
+      b.position.copy(mesh.position); b.quaternion.copy(mesh.quaternion); b.scale.copy(mesh.scale);
+      mesh.parent.add(b);
+      balls.push({ mesh: b, home: scope, c: bg.boundingBox.getCenter(new THREE.Vector3()), p0: b.position.clone(), q0: b.quaternion.clone(), s0: b.scale.clone(), here: true });
+    }
+    mesh.parent.remove(mesh);
+  }
+}
+const _c = new THREE.Vector3(), _m = new THREE.Matrix4();
+function cadCenter(ball){ cadRoot.updateMatrixWorld(true); return _c.copy(ball.c).applyMatrix4(ball.mesh.matrixWorld).applyMatrix4(_m.copy(cadRoot.matrixWorld).invert()).clone(); }
+function shootLabel(){ if (shootBtn) shootBtn.textContent = balls.some(b => b.here) ? cfg.shoot.on : cfg.shoot.reload; }
+function shoot(){
+  const S = cfg.shoot; if (shot) return;
+  const cyc = motions.find(m => m.key === S.cycle), fly = motions.find(m => m.key === S.flywheel);
+  const left = balls.filter(b => b.here);
+  if (!left.length) { reload(); return; }
+  const feed = new THREE.Vector3(...S.feed);
+  const near = b => { const c = cadCenter(b); return Math.hypot(c.x - feed.x, c.y - feed.y); };
+  let ball = left.find(b => near(b) < 0.03);
+  let wait = 0;
+  if (fly && !fly.goal) { fly.goal = 1; fly.label(); wait = 0.7; }   // spin up first
+  if (!ball) {   // feed pod is empty: turn the next ball round to it, then shoot
+    if (cyc && cyc.t >= 1) cyc.label();
+    shot = { wait: Math.max(wait, (cyc && cyc.seconds || 0.8) + 0.1), retry: true }; return;
+  }
+  shot = { wait, ball, t: 0 };
+}
+function reload(){
+  for (const b of balls) {
+    b.home.add(b.mesh); b.mesh.position.copy(b.p0); b.mesh.quaternion.copy(b.q0); b.mesh.scale.copy(b.s0);
+    b.mesh.material.opacity = b.mesh.material.userData.base.opacity; b.mesh.material.transparent = b.mesh.material.userData.base.transparent;
+    b.mesh.visible = true; b.here = true; b.pop = 0;
+  }
+  shootLabel(); renderer.shadowMap.needsUpdate = true; dirty = true;
+}
+// place a ball's centre at P (CAD), scaled by k about its centre, turned by q on top of its rest pose
+function placeBall(b, P, k, q){
+  b.mesh.scale.copy(b.s0).multiplyScalar(k);
+  b.mesh.quaternion.copy(q).multiply(b.q1);
+  b.mesh.position.copy(P).sub(_c.copy(b.c).multiply(b.mesh.scale).applyQuaternion(b.mesh.quaternion));
+}
+const _q2 = new THREE.Quaternion(), _x = new THREE.Vector3(1, 0, 0), _id = new THREE.Quaternion();
+function stepShots(dt){
+  let busy = false;
+  for (const b of balls) if (b.pop !== undefined && b.pop < 1) {   // reloaded balls grow back in their pods
+    b.pop = Math.min(1, b.pop + dt / 0.35); const k = ease(b.pop);
+    b.mesh.scale.copy(b.s0).multiplyScalar(Math.max(k, 0.001));
+    b.mesh.position.copy(b.p0).add(_c.copy(b.c).multiply(b.s0).applyQuaternion(b.q0).multiplyScalar(1 - k)); busy = true;
+  }
+  if (shot) {
+    busy = true;
+    if (shot.wait > 0) { shot.wait -= dt; }
+    else if (shot.retry) { shot = null; shoot(); }
+    else {
+      const S = cfg.shoot, b = shot.ball;
+      if (shot.t === 0) {   // launch: take the ball out of the spindexer
+        b.here = false; shootLabel();
+        shot.P0 = cadCenter(b); cadRoot.attach(b.mesh); b.q1 = b.mesh.quaternion.clone();
+        b.mesh.material.transparent = true;
+        const A = S.axis, E = new THREE.Vector3(...S.entry);
+        const roller = cadRoot.getObjectByName(S.exitAt.replace(/ /g, '_')) || null;
+        const r = roller ? new THREE.Box3().setFromObject(roller).getCenter(new THREE.Vector3()).applyMatrix4(_m.copy(cadRoot.matrixWorld).invert()) : null;
+        shot.R = Math.hypot(E.y - A[0], E.z - A[1]);
+        shot.f0 = Math.atan2(E.y - A[0], -(E.z - A[1]));
+        shot.f1 = r ? Math.atan2(r.y - A[0], -(r.z - A[1])) : shot.f0 + 1.5;
+        shot.E = E; shot.X = null;
+      }
+      shot.t += dt;
+      const T1 = S.lift, T2 = T1 + S.arc, T3 = T2 + S.flight, t = shot.t, A = S.axis;
+      const P = new THREE.Vector3(); let k = 1;
+      if (t < T1) { const u = ease(t / T1); P.lerpVectors(shot.P0, shot.E, u); P.z += Math.sin(Math.PI * u) * 0.01; }
+      else if (t < T2) { const f = shot.f0 + (shot.f1 - shot.f0) * ((t - T1) / S.arc); P.set(shot.E.x, A[0] + shot.R * Math.sin(f), A[1] - shot.R * Math.cos(f)); }
+      else {
+        const u = t - T2, f = shot.f1, d = Math.sign(shot.f1 - shot.f0) || 1;
+        P.set(shot.E.x, A[0] + shot.R * Math.sin(f) + d * Math.cos(f) * S.speed * u, A[1] - shot.R * Math.cos(f) + d * Math.sin(f) * S.speed * u - 0.5 * S.gravity * u * u);
+        const fade = Math.min(1, Math.max(0, (u - S.flight * 0.35) / (S.flight * 0.65)));
+        k = 1 - 0.6 * fade; b.mesh.material.opacity = 1 - fade;
+      }
+      // backspin once it reaches the flywheel
+      placeBall(b, P, k, t > T1 ? _q2.setFromAxisAngle(_x, -(t - T1) * 25) : _id);
+      if (t >= T3) { b.mesh.visible = false; shot = null; shootLabel(); }
+    }
+  }
+  if (busy) { renderer.shadowMap.needsUpdate = true; dirty = true; }
 }
 
 /* ---------- explode ---------- */
@@ -651,6 +769,7 @@ try {
 }
 scene.add(robot);
 indexSubsystems(robot);
+setupShots(robot);
 buildList();
 buildMotionUI();
 // ground grid that fades out
@@ -708,7 +827,7 @@ function perf(dt){
 document.addEventListener('visibilitychange', () => { running = !document.hidden; if (running) renderer.setAnimationLoop(tick); else renderer.setAnimationLoop(null); });
 const clock = new THREE.Clock();
 function tick(){
-  const dt = clock.getDelta();
+  const dt = Math.min(clock.getDelta(), 0.1) * (window.__slow || 1);   // __slow: debug slow-motion
   if (fly) {
     fly.t = Math.min(1, fly.t + dt/0.8);
     const k = ease(fly.t);
@@ -717,7 +836,7 @@ function tick(){
     if (fly.t >= 1) fly = null;
   }
   const moved = controls.update();
-  stepMotions(dt); stepBlink(clock.elapsedTime);
+  stepMotions(dt); stepShots(dt); stepBlink(clock.elapsedTime);
   if (moved || fly || dirty) { renderer.render(scene, camera); dirty = false; perf(dt);
     if (params.has('debug')) document.body.dataset.stats = JSON.stringify({ gpu:gpuName, calls:renderer.info.render.calls, tris:renderer.info.render.triangles, tier, pr:renderer.getPixelRatio() }); }
 }
