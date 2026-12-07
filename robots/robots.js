@@ -96,7 +96,7 @@ export const robots = {
       subs: { drivetrain: 6, intake: 6, spindexer: 6, shooter: 6 } },
     // pivots from the Onshape mates (spindexer Revolute 1, hood Revolute 1, -15 to 0 deg); V2 turned the shooter 180 deg
     motions: [
-      { key: 'spindexer', on: 'Index spindexer', index: 120, seconds: 0.8, at: 1.2, within: '00_Spindexer',
+      { key: 'spindexer', on: 'Cycle', index: 120, seconds: 0.8, at: 1.2, within: '00_Spindexer',
         parts: [{ match: ['Rotor'], rotate: { axis: [0, 0, -1], pivot: [0, 0.064, 0.058], stowed: 0 } }] },   // counter-clockwise from above
       { key: 'hood', on: 'Lower hood', off: 'Raise hood', seconds: 1.0, within: 'Shooter', start: 1, at: 0,
         parts: [{ match: ['Moving Hood'], rotate: { axis: [-1, 0, 0], pivot: [0, -0.0856, 0.2614], stowed: -15 } },
@@ -111,6 +111,11 @@ export const robots = {
       { key: 'drive', on: 'Drive', off: 'Stop driving', spin: 360, at: 3.2, within: 'Drivetrain Assembly',
         parts: [{ match: ['Spin Mecanum', 'Spin 16t', 'Spin 24t', 'Spin Shaft Hub'], rotate: { axis: 'auto' } }] }
     ],
+    // Shoot button (no physics): the ball at `feed` rises to `entry`, rides round the flywheel (axis at y,z = `axis`)
+    // and leaves where the hood's rear roller (`exitAt`) is, so raising the hood changes the shot. Times in seconds.
+    shoot: { within: 'Rotor', balls: /^Opaque\((145,7,255|0,192,0)\)/, cycle: 'spindexer', flywheel: 'shooter',
+      on: 'Shoot', reload: 'Reload balls', feed: [0.0748, 0.0357], entry: [-0.02, -0.0185, 0.18], axis: [-0.086, 0.26],
+      exitAt: 'Shooter Spin Roller', lift: 0.5, arc: 0.2, flight: 1.3, speed: 2.4, gravity: 2.5 },
     // finishes keyed by Fusion appearance name, matched to the renders
     finishes: [
       { re: /Phenolic/, color: '#c2611f', opacity: 0.55, metalness: 0, roughness: 0.15 },
