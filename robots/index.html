@@ -434,9 +434,40 @@ function stepBlink(time){
   blink.on = on; blink.mat.emissive.copy(on ? blink.color : new THREE.Color(0)); blink.mat.emissiveIntensity = on ? 1.6 : 0;
   dirty = true;
 }
+// The export merges each colour of a part into one mesh, so a pin or bolt can't be picked by name.
+// carveOut moves the connected pieces of the matching meshes under `scope` whose centres fall inside a CAD box
+// into a mesh of their own (added beside them, or under `to`), and returns it.
+function carveOut(scope, matRe, [lo, hi], cad, to){
+  const toCad = new THREE.Matrix4(), v = new THREE.Vector3(); let out = null;
+  const meshes = []; scope.traverse(o => { if (o.isMesh && matRe.test(o.material.name)) meshes.push(o); });
+  for (const mesh of meshes) {
+    toCad.copy(cad.matrixWorld).invert().multiply(mesh.matrixWorld);
+    const g = mesh.geometry, pos = g.attributes.position, n = pos.count;
+    if (!g.index) g.setIndex([...Array(n).keys()]);
+    const idx = g.index.array;
+    const par = new Int32Array(n).map((_, i) => i), f = i => { while (par[i] !== i) { par[i] = par[par[i]]; i = par[i]; } return i; };
+    for (let i = 0; i < idx.length; i += 3) { const a = f(idx[i]); par[f(idx[i+1])] = a; par[f(idx[i+2])] = a; }
+    const box = new Map(); for (let i = 0; i < n; i++) { const r = f(i); if (!box.has(r)) box.set(r, new THREE.Box3()); box.get(r).expandByPoint(v.fromBufferAttribute(pos, i).applyMatrix4(toCad)); }
+    const inside = r => { const c = box.get(r).getCenter(v); return c.x > lo[0] && c.x < hi[0] && c.y > lo[1] && c.y < hi[1] && c.z > lo[2] && c.z < hi[2]; };
+    const mine = [], rest = [];
+    for (let i = 0; i < idx.length; i += 3) (inside(f(idx[i])) ? mine : rest).push(idx[i], idx[i+1], idx[i+2]);
+    if (!mine.length) continue;
+    g.setIndex(rest);
+    const fg = new THREE.BufferGeometry(); for (const [k, a] of Object.entries(g.attributes)) fg.setAttribute(k, a); fg.setIndex(mine);
+    fg.computeBoundingSphere(); fg.computeBoundingBox();
+    const fm = new THREE.Mesh(fg, mesh.material); fm.castShadow = mesh.castShadow; fm.receiveShadow = mesh.receiveShadow; fm.name = '__carved';
+    fm.position.copy(mesh.position); fm.quaternion.copy(mesh.quaternion); fm.scale.copy(mesh.scale); mesh.parent.add(fm);
+    if (to) { fm.updateMatrixWorld(true); to.attach(fm); }
+    if (!out) out = fm; else { const grp = out.isGroup ? out : null; if (grp) { grp.attach(fm); } else { const gr = new THREE.Group(); gr.name = '__carved'; out.parent.add(gr); gr.attach(out); gr.attach(fm); out = gr; } }
+  }
+  return out;
+}
 function setupMotions(root){
   const model = root.children[0] || root;   // gltf scene = CAD coordinates
   root.updateMatrixWorld(true);
+  // cfg.still: pieces modelled inside a moving part that really stay put (a dead axle's pin): move them to the part's parent
+  for (const st of cfg.still || []) { let sc = null; model.traverse(o => { if (!sc && norm(o.name).startsWith(norm(st.within))) sc = o; });
+    if (sc) carveOut(sc, st.mesh, st.box, model, sc.parent); }
   for (const mo of cfg.motions || []) {
     const parts = [];
     for (const p of mo.parts) {
@@ -449,7 +480,8 @@ function setupMotions(root){
       const inBox = (o, [a, b]) => { const c = new THREE.Box3().setFromObject(o).getCenter(new THREE.Vector3()).applyMatrix4(inv);
         return c.x >= a[0] && c.x <= b[0] && c.y >= a[1] && c.y <= b[1] && c.z >= a[2] && c.z <= b[2]; };
       const skipped = o => (p.skip || []).some(bx => inBox(o, bx)) || (p.only ? !inBox(o, p.only) : false);
-      scope.traverse(o => { if (hits(p, o) && !nodes.some(n => isAncestor(n, o)) && !skipped(o)) nodes.push(o); });
+      if (p.carve) { const c = carveOut(scope, p.carve.mesh, p.carve.box, model); if (c) nodes.push(c); }
+      else scope.traverse(o => { if (hits(p, o) && !nodes.some(n => isAncestor(n, o)) && !skipped(o)) nodes.push(o); });
       for (const node of nodes) {
         const toParent = new THREE.Matrix4().copy(node.parent.matrixWorld).invert().multiply(model.matrixWorld);
         const part = { node, p0: node.position.clone(), q0: node.quaternion.clone() };

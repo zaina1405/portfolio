@@ -107,6 +107,8 @@ export const robots = {
         parts: [{ match: ['Intake Spin', 'Spin 24t'], rotate: { axis: [1, 0, 0] } }] },
       { key: 'shooter', on: 'Spin up shooter', off: 'Stop shooter', spin: 720, at: 0, within: 'Shooter',
         parts: [{ match: ['Shooter Spin Flywheel'], rotate: { axis: [1, 0, 0] } },
+                // the bolts through the flywheel hub are exported with the static shooter, so cut them out by position
+                { within: 'Shooter <1>', carve: { mesh: /^Chrome$/, box: [[-0.06, -0.126, 0.22], [0.06, -0.046, 0.30]] }, rotate: { axis: [1, 0, 0], pivot: [0, -0.086, 0.26] } },
                 { match: ['Shooter Spin Roller'], rotate: { axis: [1, 0, 0], rate: -3 } },
                 { match: ['Spin 30t', 'Spin 45t', 'Spin 15t', 'Spin 32Tooth'], rotate: { axis: 'auto' } }] },
       { key: 'drive', on: 'Drive', off: 'Stop driving', spin: 360, at: 3.2, within: 'Drivetrain Assembly',
@@ -122,6 +124,8 @@ export const robots = {
       shootTurn: 120, rampAt: 328, rampRise: 0.05, pivot: [0, 0.064, 0.1236], podRadius: 0.08, radius: 0.0635,
       flap: { within: '00_Spindexer', mesh: /^Opaque\(230,230,230\)/, box: [[0.04, -0.04, 0.11], [0.09, 0, 0.22]],
               hinge: [0.0655, -0.022, 0.205], axis: [0.6, -0.8, 0], max: 90 } },
+    // the intake roller's dead axle pin is exported as part of the spinning roller; keep it still
+    still: [{ within: 'Intake Spin A', mesh: /^Chrome$/, box: [[0.225, -0.2, 0.14], [0.25, -0.17, 0.17]] }],
     // finishes keyed by Fusion appearance name, matched to the renders
     finishes: [
       { re: /Phenolic/, color: '#c2611f', opacity: 0.55, metalness: 0, roughness: 0.15 },
@@ -129,7 +133,8 @@ export const robots = {
       { re: /Anodized|Opaque\((59,97,180|97,122,201)\)/, metalness: 0.75, roughness: 0.3, envMapIntensity: 1.4 },
       { re: /Opaque\(202,209,238\)/, color: '#b8bcc4', metalness: 0.85, roughness: 0.3, envMapIntensity: 1.3 },
       { re: /Polished|Chrome|Steel|Opaque\((135,140,140|154,165,175|165,158,150|198,193,188|165,165,165)\)/, metalness: 0.9, roughness: 0.25, envMapIntensity: 1.3 },
-      { re: /ABS \(White\)|Opaque\((229,234,237|234,234,234|230,230,230)\)/, color: '#eeeeec', metalness: 0, roughness: 0.45 }
+      { re: /ABS \(White\)|Opaque\((229,234,237|234,234,234|230,230,230|255,255,255)\)/, color: '#eeeeec', metalness: 0, roughness: 0.45 },
+      { re: /Opaque\(157,207,237\)/, color: '#9dcfed', metalness: 0, roughness: 0.45 }
     ],
     intro: 'Our rookie FTC robot, designed and built in one semester. Mecanum base, rubber-band ground intake, a colour-sorting spindexer and an adjustable-hood shooter that scores from anywhere on the field.',
     story: ['drivetrain', 'intake', 'spindexer', 'shooter', 'software', 'iteration'],
