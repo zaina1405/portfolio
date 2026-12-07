@@ -22,27 +22,40 @@ export const robots = {
     // Mechanisms, taken from the Onshape mates. t=1 is the pose in the CAD; `stowed` is the other end of the mate's limits.
     // Auto-plays once on load in `at` order (seconds): deploy, spin up + raise hood, feed, intake.
     motions: [
-      { key: 'intake', on: 'Deploy intake', off: 'Stow intake', seconds: 1.1, at: 0.35,
-        parts: [{ match: ['6632-26-32200A'], rotate: { axis: [1, 0, 0], pivot: [0.330, -0.292, 0.224], stowed: -130 } }] },
-      // the hopper goes out just ahead of the intake so they don't clip
-      { key: 'hopper', on: 'Extend hopper', off: 'Retract hopper', seconds: 1.3, at: 0,
+      // one button for intake + hopper. Deploying, the hopper leads by 0.35 s so they don't clip (out = delay in s);
+      // stowing runs the same thing backwards: intake first, hopper 0.15 s later (in = delay)
+      { key: 'intake', on: 'Deploy intake', off: 'Stow intake', seconds: 1.1, at: 0, out: 0.35, in: 0,
+        parts: [{ match: ['6632-26-32200A'], rotate: { axis: [1, 0, 0], pivot: [0.330, -0.292, 0.224], stowed: -130 } },
+                // pivot drive: 44t plate sprockets turn with the arm, #25 chain to 12t sprockets on the jackshaft (44/12),
+                // 56t:18t up to the 50t gear, 50t:12t up to the NEO pinion. Each stage flips direction.
+                { within: '6632-26-32100A', match: ['occurrence of 44t Aluminum Plate Sprocket', 'occurrence of 12" ThunderHex (0875 in)'], rotate: { axis: [1, 0, 0], stowed: -130 } },
+                { within: '6632-26-32100A', match: ['occurrence of 12t Steel Sprocket', 'occurrence of 56t Aluminum Spur Gear', 'occurrence of 12" ThunderHex (26625 in)', 'occurrence of 12" Hex Clamping Shaft Collar'], rotate: { axis: [1, 0, 0], stowed: -477 } },
+                { within: '6632-26-32100A', match: ['occurrence of 50t Aluminum Spur Gear', 'occurrence of 18t Aluminum Spur Gear', 'occurrence of 12" ThunderHex (1625 in)'], rotate: { axis: [1, 0, 0], stowed: 1483 } },
+                { within: '6632-26-32100A', match: ['occurrence of 12t Steel Spur Gear'], rotate: { axis: [1, 0, 0], stowed: -6180 } }] },
+      { key: 'hopper', follows: 'intake', on: 'Extend hopper', off: 'Retract hopper', seconds: 1.3, out: 0, in: 0.15,
         parts: [{ match: ['occurrence of Extending Hopper', 'occurrence of L Extending Hopper'], slide: { dir: [0, 1, 0], stowed: 0.3048 } }] },
       // the hood has no mate in the CAD; it pivots on the bearings at the back of its side plates and is driven by the racks
       // modelled position is the hood at rest; it only tilts up from there (start 1 = as modelled, 0 = raised)
       { key: 'hood', on: 'Lower hood', off: 'Raise hood', seconds: 1.0, start: 1, at: 2.2,
         parts: [{ match: ['6632-26-22000A'], rotate: { axis: [1, 0, 0], pivot: [0, 0.1015, 0.4125], stowed: 15 } },
                 // the rack pinions and their shaft turn as the hood moves (10t, 20 DP: ~470 deg over the 15 deg of travel)
-                { within: '6632-26-21000A', match: ['occurrence of Spur gear (10 teeth)', 'occurrence of 12" ThunderHex (1575 in)'], rotate: { axis: 'auto', stowed: -470 } }] },
+                { within: '6632-26-21000A', match: ['occurrence of Spur gear (10 teeth)', 'occurrence of 12" ThunderHex (1575 in)'], rotate: { axis: 'auto', stowed: -470 } },
+                // the hood motor's 20t:20t belt drive turns the pinion shaft one-for-one
+                { within: '6632-26-21000A', match: ['occurrence of 20t Custom HTD 5mm Pulley', 'occurrence of UltraPlanetary 12in Hex Adapter'], only: [[-0.3, 0.28, 0.25], [-0.19, 0.32, 0.42]], rotate: { axis: [1, 0, 0], stowed: -470 } }] },
       // spin: degrees per second at full speed; each part turns about its own centre.
       // re matches pulleys, gears and sprockets ("24t ...", lowercase t; belts are "100T ...") and hex shafts.
       // the hood's top rollers are geared to the flywheel: opposite direction, 3:1
       { key: 'shooter', on: 'Spin up shooter', off: 'Stop shooter', spin: 720, at: 2.2, within: '6632-26-21000A',
-        parts: [{ match: ['occurrence of 4" Solid Urethane Wheel', 'occurrence of Shooter Flywheel'], re: /^occurrence_of_(\d+t_|12"_ThunderHex_\((?!1575))/, rotate: { axis: 'auto' } },
-                { within: '6632-26-22000A', match: ['occurrence of 2" Solid Urethane Wheel'], rotate: { axis: 'auto', rate: -3 } }] },
+        parts: [{ match: ['occurrence of 4" Solid Urethane Wheel', 'occurrence of Shooter Flywheel'], re: /^occurrence_of_(\d+t_|12"_ThunderHex_\((?!1575))/,
+                  skip: [[[-0.3, 0.28, 0.25], [-0.19, 0.32, 0.42]]], rotate: { axis: 'auto' } },
+                { within: '6632-26-22000A', match: ['occurrence of 24t Aluminum Pulley', 'occurrence of 36t Pocketed Steel Spur Gear', 'occurrence of 12" ThunderHex (1687 in)'], rotate: { axis: 'auto' } },
+                { within: '6632-26-22000A', match: ['occurrence of 2" Solid Urethane Wheel', 'occurrence of 18t Steel Spur Gear', 'occurrence of 12" ThunderHex (16688 in)'], rotate: { axis: 'auto', rate: -2 } }] },
       { key: 'indexer', on: 'Run indexer', off: 'Stop indexer', spin: 600, at: 3.4,
-        parts: [{ within: '6632-26-31000A', match: ['Tube Roller System', 'occurrence of 2" Vectored Intake Wheel', 'occurrence of 2" Compliant Wheel', 'occurrence of 3D-Print Adapter'],
+        parts: [{ within: '6632-26-31000A', match: ['occurrence of 2" Vectored Intake Wheel', 'occurrence of 2" Compliant Wheel', 'occurrence of 3D-Print Adapter'],
                   re: /^occurrence_of_(\d+t_|12"_ThunderHex|12"_Rounded_Hex)/, rotate: { axis: 'auto' } },
-                { within: '6632-26-21000A', match: ['Tube Roller System', 'occurrence of 2.25" Compliant Wheel'], rotate: { axis: 'auto' } }] },
+                { within: '6632-26-31000A', match: ['Tube Roller System'], rotate: { axis: 'auto', rate: -1 } },
+                { within: '6632-26-21000A', match: ['occurrence of 2.25" Compliant Wheel'], rotate: { axis: 'auto' } },
+                { within: '6632-26-21000A', match: ['Tube Roller System'], rotate: { axis: 'auto', rate: -1 } }] },
       { key: 'rollers', on: 'Run intake', off: 'Stop intake', spin: 900, at: 4.4,
         parts: [{ within: '6632-26-32200A', match: ['Tube Roller System', 'occurrence of 12" Hex Adapter'], re: /^occurrence_of_\d+t_/, rotate: { axis: 'auto' } }] },
       // climber is modelled retracted; t=0 is the top of its 9.5" travel
@@ -71,7 +84,7 @@ export const robots = {
   },
   ftc: {
     name: 'Ornamental',
-    awards: ['Humber Finalist', 'Design Award'],
+    awards: ['Design Award'],
     team: 'FTC Team 22150 · Northview Robotics',
     season: '2025–2026 · DECODE',
     model: 'models/ornamental.glb',   // exported from the Fusion assembly (V2: flipped shooter, number plates)
@@ -83,7 +96,8 @@ export const robots = {
       subs: { drivetrain: 6, intake: 6, spindexer: 6, shooter: 6 } },
     // pivots from the Onshape mates (spindexer Revolute 1, hood Revolute 1, -15 to 0 deg); V2 turned the shooter 180 deg
     motions: [
-      { key: 'spindexer', on: 'Index spindexer', index: 120, seconds: 0.8, at: 1.2, within: '00_Spindexer',
+      // rest -12: the CAD has a ball sitting inside the locked transfer arm; 12 degrees on it sits just past the arm, ready to shoot
+      { key: 'spindexer', on: 'Cycle', index: -120, rest: -12, seconds: 0.8, at: 1.2, within: '00_Spindexer',
         parts: [{ match: ['Rotor'], rotate: { axis: [0, 0, -1], pivot: [0, 0.064, 0.058], stowed: 0 } }] },   // counter-clockwise from above
       { key: 'hood', on: 'Lower hood', off: 'Raise hood', seconds: 1.0, within: 'Shooter', start: 1, at: 0,
         parts: [{ match: ['Moving Hood'], rotate: { axis: [-1, 0, 0], pivot: [0, -0.0856, 0.2614], stowed: -15 } },
@@ -98,6 +112,16 @@ export const robots = {
       { key: 'drive', on: 'Drive', off: 'Stop driving', spin: 360, at: 3.2, within: 'Drivetrain Assembly',
         parts: [{ match: ['Spin Mecanum', 'Spin 16t', 'Spin 24t', 'Spin Shaft Hub'], rotate: { axis: 'auto' } }] }
     ],
+    // Shoot button (no physics): the ball at `feed` rises to `entry`, rides round the flywheel (axis at y,z = `axis`)
+    // and leaves where the hood's rear roller (`exitAt`) is, so raising the hood changes the shot. Times in seconds.
+    shoot: { within: 'Rotor', balls: /^Opaque\((145,7,255|0,192,0)\)/, cycle: 'spindexer', flywheel: 'shooter',
+      on: 'Shoot', reload: 'Reload balls', feed: [0.079, 0.0515], entry: [-0.02, -0.0185, 0.18], axis: [-0.086, 0.26],
+      exitAt: 'Shooter Spin Roller', ride: 0.3, lift: 0.35, arc: 0.2, flight: 1.3, speed: 2.4, gravity: 2.5,
+      // Cycle turns the spindexer one way and the transfer arm folds back to let balls past; Shoot turns it the other way
+      // (shootTurn) and the arm locks, so the ball rides up it (to rampAt degrees round the spindexer, rising rampRise) into the flywheel
+      shootTurn: 120, rampAt: 328, rampRise: 0.05, pivot: [0, 0.064, 0.1236], podRadius: 0.08, radius: 0.0635,
+      flap: { within: '00_Spindexer', mesh: /^Opaque\(230,230,230\)/, box: [[0.04, -0.04, 0.11], [0.09, 0, 0.22]],
+              hinge: [0.0655, -0.022, 0.205], axis: [0.6, -0.8, 0], max: 90 } },
     // finishes keyed by Fusion appearance name, matched to the renders
     finishes: [
       { re: /Phenolic/, color: '#c2611f', opacity: 0.55, metalness: 0, roughness: 0.15 },
