@@ -32,6 +32,10 @@
   .hero .meta { position:absolute; left:var(--pad); right:var(--pad); bottom:32px; display:flex; justify-content:space-between; gap:24px; align-items:end; z-index:2; }
   .hero .meta p { max-width:460px; margin:10px 0 0; color:var(--text2); line-height:1.55; }
   .hero .name { font-size:clamp(2.2rem,6vw,4.5rem); }
+  .scroll-cue { display:inline-flex; align-items:center; gap:10px; font-weight:700; font-size:1rem; letter-spacing:.08em; text-transform:uppercase; color:var(--text); border:2px solid rgba(255,255,255,.35); padding:10px 16px 10px 18px; transition:border-color .2s, color .2s; }
+  .scroll-cue:hover { border-color:var(--accent); color:var(--accent); }
+  .scroll-cue span { display:inline-block; font-size:1.15rem; animation:cue 1.8s ease-in-out infinite; }
+  @keyframes cue { 0%,100% { transform:translateY(-2px); } 50% { transform:translateY(4px); } }
 
   .ph { position:absolute; inset:8vh 3vw 22vh; border:1px dashed rgba(255,255,255,.14); display:grid; place-items:center; text-align:center; background:radial-gradient(ellipse at 50% 60%, rgba(255,255,255,.045), transparent 65%); }
   .ph b { display:block; font-family:'Inter Tight',sans-serif; font-weight:800; font-size:clamp(2rem,5vw,4.5rem); letter-spacing:-.04em; color:#1d1d22; margin-top:10px; text-transform:uppercase; }
@@ -86,11 +90,12 @@
   @media (prefers-reduced-motion: reduce) {
     html { scroll-behavior:auto; }
     .stage figure { transition:opacity .3s; transform:none !important; }
+    .scroll-cue span { animation:none; }
   }
 </style>
 </head>
 <body>
-<nav><a href="../index.html#robots">← ZAIN ALI</a><a class="mono" style="color:var(--text)" href="#explore">Interactive 3D ↓</a></nav>
+<nav><a href="../index.html#robots">← ZAIN ALI</a></nav>
 
 <section class="hero" id="top">
   <div class="pin">
@@ -98,8 +103,8 @@
     <canvas class="shot" id="heroShot" width="1280" height="800" role="img"></canvas>
     <div class="mono hint" id="hint">← Drag to spin · up/down to tilt →</div>
     <div class="meta">
-      <div><div class="mono" id="tags"></div><div class="display name" id="name"></div><p id="intro"></p></div>
-      <div class="mono">Scroll ↓</div>
+      <div><div class="display name" id="name"></div><p id="intro"></p></div>
+      <a class="scroll-cue" href="#stage">Scroll <span aria-hidden="true">↓</span></a>
     </div>
   </div>
 </section>
@@ -111,7 +116,7 @@
 
 <section class="end" id="explore">
   <div class="end-head">
-    <div><div class="mono">Interactive CAD</div><h2 class="display">Take it apart.</h2></div>
+    <div><h2 class="display">Take it apart.</h2></div>
     <p>Drag to rotate, click a subsystem to isolate it, and use the slider to explode the robot.</p>
   </div>
   <div class="viewer" id="viewerBox"><div class="mono vload">3D model loads when you get here</div></div>
@@ -133,7 +138,6 @@ const reduce = matchMedia('(prefers-reduced-motion: reduce)').matches;
 document.title = cfg.name + ' — Zain Ali';
 document.getElementById('ghostName').textContent = cfg.name;
 document.getElementById('name').textContent = cfg.name;
-document.getElementById('tags').textContent = cfg.team + ' · ' + cfg.season;
 document.getElementById('intro').textContent = cfg.intro || '';
 const hero = document.getElementById('heroShot');
 hero.setAttribute('aria-label', cfg.name + ', full robot');
@@ -249,7 +253,7 @@ keys.forEach((k, i) => {
   stage.appendChild(fig);
   const step = document.createElement('article');
   step.className = 'step'; step.id = k;
-  step.innerHTML = `<div class="mono">${n} / ${total}</div><h2 class="display"></h2><p></p><div class="specs mono"></div>`;
+  step.innerHTML = `<h2 class="display"></h2><p></p><div class="specs mono"></div>`;
   step.querySelector('h2').textContent = s.label;
   step.querySelector('p').textContent = s.blurb || '';
   const sp = step.querySelector('.specs'); (s.specs || []).forEach(t => { const e = document.createElement('span'); e.textContent = t; sp.appendChild(e); });
