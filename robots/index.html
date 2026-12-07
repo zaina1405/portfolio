@@ -469,7 +469,7 @@ function setupMotions(root){
       }
     }
     if (parts.length && mo.spin) { motions.push({ ...mo, parts, t: 0, goal: 0, w: 0, ang: 0 }); continue; }
-    if (parts.length && mo.index) { const m = { ...mo, parts, t: 1, from: 0, to: 0 }; motions.push(m); continue; }
+    if (parts.length && mo.index) { const r = mo.rest || 0, m = { ...mo, parts, t: 1, from: r, to: r }; if (r) poseMotion(m); motions.push(m); continue; }   // rest: starting turn in degrees
     if (parts.length) { const t = mo.start ?? 0; const m = { ...mo, parts, t, goal: t }; poseMotion(m); motions.push(m); }  // intake/hopper start stowed, like the start of a match
   }
 }
@@ -507,9 +507,11 @@ function stepMotions(dt){
   if (busy) { renderer.shadowMap.needsUpdate = true; dirty = true; }
   return busy;
 }
+// indexing mechanisms (spindexer) turn by a step per click; a click mid-turn carries on from where it is
+function turnIndex(m, deg){ m.from = m.from + (m.to - m.from) * ease(m.t); m.to += deg; m.t = 0; }
 function buildMotionUI(){
   if (!motions.length) return;
-  if (/debug/.test(location.search)) { window.__m = motions; window.THREE = THREE; window.__v = { scene, camera, controls, renderer, redraw: () => { dirty = true; }, balls, get shot(){ return shot; } }; }
+  if (/debug/.test(location.search)) { window.__m = motions; window.THREE = THREE; window.__v = { scene, camera, controls, renderer, redraw: () => { dirty = true; }, balls, get shot(){ return shot; }, get flap(){ return flap; } }; }
   if (/debug/.test(location.search)) console.log('motions', motions.map(m => m.key + ':' + m.parts.length + ':' + m.parts.map(p => p.axis && p.axis.toArray().map(v => v.toFixed(1)).join('/')).join(' ')).join(' | '));
   const box = document.getElementById('motionBtns'); document.getElementById('motion').hidden = false;
   const followers = m => motions.filter(f => f.follows === m.key);
@@ -523,7 +525,7 @@ function buildMotionUI(){
     const label = () => b.textContent = ((m.want ?? m.goal) ? m.off : m.on);
     if (m.index) {
       b.textContent = m.on;
-      m.label = () => { m.from = m.from + (m.to - m.from) * ease(m.t); m.to += m.index; m.t = 0; };
+      m.label = () => turnIndex(m, m.index);
       b.addEventListener('click', () => { if (!shot) m.label(); }); box.appendChild(b);
       if (cfg.shoot && cfg.shoot.cycle === m.key && balls.length) {
         const sb = document.createElement('button'); sb.className = 'reset'; shootBtn = sb;
@@ -575,6 +577,73 @@ function setupShots(root){
     }
     mesh.parent.remove(mesh);
   }
+  if (S.flap) setupFlap(S.flap);
+}
+// the passive transfer arm (a ratchet flap): it folds out of the way of balls cycling past it and stays locked
+// (as the ramp into the shooter) when the spindexer turns the other way. Carved out of its merged mesh by a CAD box.
+let flap = null;
+function setupFlap(F){
+  let scope = null; cadRoot.traverse(o => { if (!scope && norm(o.name) === norm(F.within)) scope = o; });
+  if (!scope) return;
+  const toCad = new THREE.Matrix4(), v = new THREE.Vector3(), [lo, hi] = F.box;
+  for (const mesh of scope.children.filter(o => o.isMesh && F.mesh.test(o.material.name))) {
+    toCad.copy(cadRoot.matrixWorld).invert().multiply(mesh.matrixWorld);
+    const g = mesh.geometry, pos = g.attributes.position, idx = g.index.array, n = pos.count;
+    const par = new Int32Array(n).map((_, i) => i), f = i => { while (par[i] !== i) { par[i] = par[par[i]]; i = par[i]; } return i; };
+    for (let i = 0; i < idx.length; i += 3) { const a = f(idx[i]); par[f(idx[i+1])] = a; par[f(idx[i+2])] = a; }
+    const box = new Map(); for (let i = 0; i < n; i++) { const r = f(i); if (!box.has(r)) box.set(r, new THREE.Box3()); box.get(r).expandByPoint(v.fromBufferAttribute(pos, i).applyMatrix4(toCad)); }
+    const inside = r => { const c = box.get(r).getCenter(v); return c.x > lo[0] && c.x < hi[0] && c.y > lo[1] && c.y < hi[1] && c.z > lo[2] && c.z < hi[2]; };
+    const mine = [], rest = [];
+    for (let i = 0; i < idx.length; i += 3) (inside(f(idx[i])) ? mine : rest).push(idx[i], idx[i+1], idx[i+2]);
+    if (!mine.length) continue;
+    g.setIndex(rest);
+    const fg = new THREE.BufferGeometry(); for (const [k, a] of Object.entries(g.attributes)) fg.setAttribute(k, a); fg.setIndex(mine);
+    fg.computeBoundingSphere();
+    const fm = new THREE.Mesh(fg, mesh.material); fm.castShadow = mesh.castShadow; fm.receiveShadow = true;
+    fm.position.copy(mesh.position); fm.quaternion.copy(mesh.quaternion); fm.scale.copy(mesh.scale); mesh.parent.add(fm);
+    // hinge in the parent's frame, and the flap's triangles in CAD coordinates for the clearance table
+    const toParent = new THREE.Matrix4().copy(fm.parent.matrixWorld).invert().multiply(cadRoot.matrixWorld);
+    const hinge = new THREE.Vector3(...F.hinge), axis = new THREE.Vector3(...F.axis).normalize();
+    const tris = []; for (let i = 0; i < mine.length; i += 3) tris.push([0, 1, 2].map(j => new THREE.Vector3().fromBufferAttribute(pos, mine[i + j]).applyMatrix4(toCad)));
+    flap = { F, mesh: fm, p0: fm.position.clone(), q0: fm.quaternion.clone(), pivot: hinge.clone().applyMatrix4(toParent), axis: axis.clone().transformDirection(toParent), ang: 0,
+      table: clearanceTable(tris, hinge, axis, F) };
+    return;
+  }
+}
+// for a ball resting at each angle round the spindexer (every 2 degrees), the smallest fold that clears it
+function clearanceTable(tris, hinge, axis, F){
+  const S = cfg.shoot, table = new Float32Array(180), q = new THREE.Quaternion(), t = new THREE.Triangle(), cp = new THREE.Vector3(), c = new THREE.Vector3();
+  const turned = tris.map(tr => tr.map(p => p.clone()));
+  const pose = th => { q.setFromAxisAngle(axis, THREE.MathUtils.degToRad(th)); tris.forEach((tr, i) => tr.forEach((p, j) => turned[i][j].copy(p).sub(hinge).applyQuaternion(q).add(hinge))); };
+  const hits = () => { for (const tr of turned) { t.set(tr[0], tr[1], tr[2]); t.closestPointToPoint(c, cp); if (cp.distanceToSquared(c) < S.radius * S.radius) return true; } return false; };
+  let reach = 0; tris.forEach(tr => tr.forEach(p => { reach = Math.max(reach, p.distanceTo(hinge)); }));   // anywhere the flap can swing
+  const [px, py, pz] = S.pivot;
+  for (let k = 0; k < 180; k++) {
+    const a = THREE.MathUtils.degToRad(k * 2); c.set(px + S.podRadius * Math.cos(a), py + S.podRadius * Math.sin(a), pz);
+    if (c.distanceTo(hinge) > reach + S.radius) continue;
+    let th = 0; pose(0);
+    while (hits() && th < F.max) { th += 3; pose(th); }
+    table[k] = th;
+  }
+  return table;
+}
+function stepFlap(dt){
+  if (!flap) return false;
+  const S = cfg.shoot, [px, py] = S.pivot;
+  let want = 0;
+  for (const b of balls) if (b.here) {
+    const c = cadCenter(b); let a = THREE.MathUtils.radToDeg(Math.atan2(c.y - py, c.x - px)); a = (a + 360) % 360;
+    const i = a / 2, i0 = Math.floor(i) % 180, i1 = (i0 + 1) % 180, u = i - Math.floor(i);
+    want = Math.max(want, flap.table[i0] * (1 - u) + flap.table[i1] * u);
+  }
+  // pushed open at once, falls shut on its own
+  const ang = want >= flap.ang ? want : Math.max(want, flap.ang - dt * 260);
+  if (Math.abs(ang - flap.ang) < 0.01) return false;
+  flap.ang = ang;
+  _q2.setFromAxisAngle(flap.axis, THREE.MathUtils.degToRad(ang));
+  flap.mesh.position.copy(flap.p0).sub(flap.pivot).applyQuaternion(_q2).add(flap.pivot);
+  flap.mesh.quaternion.copy(_q2).multiply(flap.q0);
+  return true;
 }
 const _c = new THREE.Vector3(), _m = new THREE.Matrix4();
 function cadCenter(ball){ cadRoot.updateMatrixWorld(true); return _c.copy(ball.c).applyMatrix4(ball.mesh.matrixWorld).applyMatrix4(_m.copy(cadRoot.matrixWorld).invert()).clone(); }
@@ -584,6 +653,7 @@ function shoot(){
   const cyc = motions.find(m => m.key === S.cycle), fly = motions.find(m => m.key === S.flywheel);
   const left = balls.filter(b => b.here);
   if (!left.length) { reload(); return; }
+  if (cyc && cyc.t < 1) return;
   const feed = new THREE.Vector3(...S.feed);
   const near = b => { const c = cadCenter(b); return Math.hypot(c.x - feed.x, c.y - feed.y); };
   let ball = left.find(b => near(b) < 0.03);
@@ -622,9 +692,10 @@ function stepShots(dt){
     if (shot.wait > 0) { shot.wait -= dt; }
     else if (shot.retry) { shot = null; shoot(); }
     else {
-      const S = cfg.shoot, b = shot.ball;
-      if (shot.t === 0) {   // launch: take the ball out of the spindexer
+      const S = cfg.shoot, b = shot.ball, cyc = motions.find(m => m.key === S.cycle);
+      if (shot.t === 0) {   // launch: the spindexer turns the locked way and the ball rides the transfer arm up
         b.here = false; shootLabel();
+        if (cyc) turnIndex(cyc, S.shootTurn);
         shot.P0 = cadCenter(b); cadRoot.attach(b.mesh); b.q1 = b.mesh.quaternion.clone();
         b.mesh.material.transparent = true;
         const A = S.axis, E = new THREE.Vector3(...S.entry);
@@ -636,9 +707,12 @@ function stepShots(dt){
         shot.E = E; shot.X = null;
       }
       shot.t += dt;
-      const T1 = S.lift, T2 = T1 + S.arc, T3 = T2 + S.flight, t = shot.t, A = S.axis;
+      const T0 = S.ride, T1 = T0 + S.lift, T2 = T1 + S.arc, T3 = T2 + S.flight, t = shot.t, A = S.axis, [px, py] = S.pivot;
       const P = new THREE.Vector3(); let k = 1;
-      if (t < T1) { const u = ease(t / T1); P.lerpVectors(shot.P0, shot.E, u); P.z += Math.sin(Math.PI * u) * 0.01; }
+      if (shot.a0 === undefined) { shot.a0 = Math.atan2(shot.P0.y - py, shot.P0.x - px); shot.a1 = THREE.MathUtils.degToRad(S.rampAt); if (shot.a1 > shot.a0) shot.a1 -= 2 * Math.PI; }
+      const rideTo = u => { const a = shot.a0 + (shot.a1 - shot.a0) * u, r = Math.hypot(shot.P0.x - px, shot.P0.y - py); return new THREE.Vector3(px + r * Math.cos(a), py + r * Math.sin(a), shot.P0.z + S.rampRise * u * u); };
+      if (t < T0) P.copy(rideTo(t / T0));
+      else if (t < T1) { const u = ease((t - T0) / S.lift); P.lerpVectors(rideTo(1), shot.E, u); }
       else if (t < T2) { const f = shot.f0 + (shot.f1 - shot.f0) * ((t - T1) / S.arc); P.set(shot.E.x, A[0] + shot.R * Math.sin(f), A[1] - shot.R * Math.cos(f)); }
       else {
         const u = t - T2, f = shot.f1, d = Math.sign(shot.f1 - shot.f0) || 1;
@@ -651,6 +725,7 @@ function stepShots(dt){
       if (t >= T3) { b.mesh.visible = false; shot = null; shootLabel(); }
     }
   }
+  if (stepFlap(dt)) busy = true;
   if (busy) { renderer.shadowMap.needsUpdate = true; dirty = true; }
 }
 
