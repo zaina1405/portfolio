@@ -141,7 +141,7 @@ const spinUrl = name => (r, k) => dir + spin.dir + name + '/r' + pad(r, 2) + '-'
 // frame (blending ghosts); when you let go it eases onto the nearest ring.
 const spins = [];
 function turntable(canvas, counts, url, o = {}) {
-  const ctx = canvas.getContext('2d'), max = counts.length - 1;
+  const ctx = canvas.getContext('2d'); ctx.imageSmoothingQuality = 'high'; const max = counts.length - 1;
   const t = { rings: counts.map(n => ({ n, frames: Array(n).fill(null) })), ang: o.angle || 0, extra: 0,
     tilt: o.start ?? (max >> 1), vel: 0, need: true, active: !o.lazy, touched: false, dragging: false, shown: null, started: false };
   const ring = r => { const n = t.rings[r].n; for (let k = 0; k * 12 < n; k++) {
