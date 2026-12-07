@@ -1,0 +1,311 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Robot — Zain Ali</title>
+<meta name="theme-color" content="#050506">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Inter+Tight:wght@400;500;700;800&family=JetBrains+Mono:wght@400;500&display=swap" rel="stylesheet">
+<style>
+  :root { --bg:#080809; --line:rgba(255,255,255,.1); --text:#f4f4f5; --text2:#c4c4cb; --dim:#7d7d86; --accent:#d4ff3a; --pad:clamp(20px,4vw,48px); }
+  * { box-sizing:border-box; }
+  html { scroll-behavior:smooth; }
+  body { margin:0; background:var(--bg); color:var(--text); font-family:'Inter Tight',system-ui,sans-serif; -webkit-font-smoothing:antialiased; }
+  a { color:inherit; text-decoration:none; }
+  img { display:block; max-width:100%; }
+  .mono { font-family:'JetBrains Mono',monospace; font-size:.72rem; letter-spacing:.14em; text-transform:uppercase; color:var(--dim); }
+  .display { font-weight:800; text-transform:uppercase; letter-spacing:-.035em; line-height:.88; margin:0; }
+
+  nav { position:fixed; inset:0 0 auto 0; z-index:20; display:flex; justify-content:space-between; align-items:center; padding:18px var(--pad); mix-blend-mode:difference; }
+  nav a { font-weight:700; font-size:.9rem; }
+
+  /* ---------- hero ---------- */
+  .hero { height:260vh; position:relative; }
+  .hero .pin { position:sticky; top:0; height:100vh; background:var(--bg); overflow:hidden; display:grid; place-items:center; }
+  .hero h1 { position:absolute; left:0; right:0; text-align:center; top:50%; transform:translateY(-58%); font-size:clamp(3rem,12.5vw,13rem); color:#141418; z-index:0; white-space:nowrap; }
+  .hero .shot { position:relative; z-index:1; width:min(1700px,100vw,150vh); margin-top:-10vh; will-change:transform,opacity; cursor:grab; touch-action:pan-y; -webkit-mask-image:linear-gradient(90deg,transparent,#000 10%,#000 90%,transparent); mask-image:linear-gradient(90deg,transparent,#000 10%,#000 90%,transparent); }
+  .hero .shot.drag { cursor:grabbing; }
+  body.ftc .hero .shot { width:min(1250px,82vw,115vh); margin-top:-6vh; } /* FTC frames are smaller; show them closer to native size */
+  .hero .cue-col { display:flex; flex-direction:column; align-items:flex-end; gap:14px; }
+  .hero .hint { color:var(--dim); transition:opacity .6s; pointer-events:none; text-align:right; }
+  .award { display:flex; flex-wrap:wrap; align-items:center; gap:6px 10px; font-family:'Inter Tight',system-ui,sans-serif; font-weight:700; font-size:1rem; letter-spacing:-.005em; color:var(--text); }
+  .award span { display:inline-flex; align-items:center; gap:8px; }
+  .award span::before { content:''; width:7px; height:7px; border-radius:50%; background:var(--accent); }
+  .hero .award { margin-bottom:10px; }
+  .hero .meta { position:absolute; left:var(--pad); right:var(--pad); bottom:32px; display:flex; justify-content:space-between; gap:24px; align-items:end; z-index:2; }
+  .hero .meta p { max-width:460px; margin:10px 0 0; color:var(--text2); line-height:1.55; }
+  .hero .name { font-size:clamp(2.2rem,6vw,4.5rem); }
+  .scroll-cue { display:inline-flex; align-items:center; gap:10px; font-weight:700; font-size:1rem; letter-spacing:.08em; text-transform:uppercase; color:var(--text); border:2px solid rgba(255,255,255,.35); padding:10px 16px 10px 18px; transition:border-color .2s, color .2s; }
+  .scroll-cue:hover { border-color:var(--accent); color:var(--accent); }
+  .scroll-cue span { display:inline-block; font-size:1.15rem; animation:cue 1.8s ease-in-out infinite; }
+  @keyframes cue { 0%,100% { transform:translateY(-2px); } 50% { transform:translateY(4px); } }
+
+  .ph { position:absolute; inset:8vh 3vw 22vh; border:1px dashed rgba(255,255,255,.14); display:grid; place-items:center; text-align:center; background:radial-gradient(ellipse at 50% 60%, rgba(255,255,255,.045), transparent 65%); }
+  .ph b { display:block; font-family:'Inter Tight',sans-serif; font-weight:800; font-size:clamp(2rem,5vw,4.5rem); letter-spacing:-.04em; color:#1d1d22; margin-top:10px; text-transform:uppercase; }
+  .ph span { color:var(--dim); }
+
+  /* ---------- story ---------- */
+  .story { position:relative; display:grid; grid-template-columns:1.35fr 1fr; }
+  .stage { position:sticky; top:0; height:100vh; overflow:hidden; background:var(--bg); }
+  .stage figure { position:absolute; inset:0; margin:0; display:grid; place-items:center; opacity:0; transform:scale(1.06); transition:opacity .9s ease, transform 1.4s cubic-bezier(.2,.7,.2,1); }
+  .stage figure.on { opacity:1; transform:none; }
+  .stage figure { pointer-events:none; }
+  .stage figure.on { pointer-events:auto; }
+  .stage figure canvas { width:auto; height:auto; max-width:calc(100% - 14vw); max-height:calc(100% - 40vh); margin-bottom:12vh; /* never upscaled past the render's own pixels */ mix-blend-mode:lighten; cursor:grab; touch-action:pan-y; transition:transform .45s cubic-bezier(.2,.7,.2,1); }
+  .stage figure.zoom canvas { transform:scale(1.7); }
+  /* hint and zoom sit together bottom-right, clear of the subsystem rail on the left */
+  .stage .fbar { position:absolute; left:25%; right:3vw; bottom:17vh; z-index:2; display:flex; justify-content:flex-end; align-items:center; gap:16px; }
+  .stage .fhint { text-align:right; }
+  .stage .zbtn { flex:none; background:none; border:1px solid var(--line); color:var(--text2); padding:8px 12px; cursor:pointer; letter-spacing:.12em; text-transform:uppercase; font-size:.7rem; }
+  .stage .zbtn:hover { border-color:var(--text); color:var(--text); }
+  .stage figure canvas.drag { cursor:grabbing; }
+  .stage .fhint { color:var(--dim); transition:opacity .6s; pointer-events:none; min-width:0; }
+  .stage figure img, .stage figure video { width:100%; height:100%; object-fit:contain; padding:8vh 3vw 22vh; }
+  .rail { position:absolute; left:var(--pad); bottom:40px; display:flex; flex-direction:column; gap:12px; z-index:2; }
+  .rail a { display:flex; align-items:center; gap:10px; color:var(--dim); transition:color .3s; }
+  .rail a i { width:14px; height:1px; background:currentColor; transition:width .3s; }
+  .rail a.on { color:var(--text); } .rail a.on i { width:32px; background:var(--accent); }
+  .steps { padding:0 var(--pad) 0 0; }
+  .step { min-height:130vh; display:flex; flex-direction:column; justify-content:center; padding:10vh 0; opacity:.25; transition:opacity .6s; }
+  .step.on { opacity:1; }
+  .step h2 { font-size:clamp(2.6rem,6vw,5.5rem); margin:14px 0 22px; }
+  .step p { color:var(--text2); line-height:1.6; font-size:1.05rem; max-width:460px; margin:0; }
+  .specs { display:flex; flex-wrap:wrap; gap:8px; margin-top:26px; }
+  .specs span { border:1px solid var(--line); padding:7px 11px; }
+
+  /* ---------- end ---------- */
+  .end { padding:clamp(80px,10vw,140px) var(--pad); border-top:1px solid var(--line); }
+  .end-head { display:flex; justify-content:space-between; align-items:end; gap:24px; flex-wrap:wrap; margin-bottom:32px; }
+  .end-head p { max-width:400px; color:var(--text2); line-height:1.55; margin:0; }
+  .end h2 { font-size:clamp(2.6rem,8vw,7rem); margin-top:14px; }
+  .viewer { position:relative; height:min(86vh,820px); border:1px solid var(--line); background:#050506; overflow:hidden; }
+  .viewer iframe { position:absolute; inset:0; width:100%; height:100%; border:0; }
+  .vload { position:absolute; inset:0; display:grid; place-items:center; }
+  .btn { display:inline-flex; align-items:center; gap:10px; font-family:'JetBrains Mono',monospace; font-size:.75rem; letter-spacing:.12em; text-transform:uppercase; padding:14px 20px; border:1px solid var(--text); transition:background .2s,color .2s,border-color .2s; }
+  .btn:hover { background:var(--accent); border-color:var(--accent); color:#000; }
+  .btn.ghost { border-color:var(--line); }
+
+  @media (max-width: 860px) {
+    .story { grid-template-columns:1fr; }
+    .stage { height:52vh; z-index:1; background:linear-gradient(var(--bg) 85%, transparent); }
+    .rail { display:none; }
+    .steps { padding:0 var(--pad); }
+    .step { min-height:70vh; padding:4vh 0 10vh; }
+    .hero .meta { flex-direction:column; align-items:flex-start; }
+    .hero .cue-col { align-items:flex-start; }
+    .hero .hint { text-align:left; }
+    .stage figure canvas { max-width:92vw; max-height:calc(100% - 16vh); margin-bottom:10vh; }
+    .stage .fbar { bottom:9vh; left:var(--pad); right:var(--pad); justify-content:space-between; }
+    .stage .fhint { text-align:left; }
+  }
+  @media (prefers-reduced-motion: reduce) {
+    html { scroll-behavior:auto; }
+    .stage figure { transition:opacity .3s; transform:none !important; }
+    .scroll-cue span { animation:none; }
+  }
+</style>
+</head>
+<body>
+<nav><a href="../index.html#robots">← ZAIN ALI</a></nav>
+
+<section class="hero" id="top">
+  <div class="pin">
+    <h1 class="display" id="ghostName"></h1>
+    <canvas class="shot" id="heroShot" width="1280" height="800" role="img"></canvas>
+    <div class="meta">
+      <div><div class="award" id="awards"></div><div class="display name" id="name"></div><p id="intro"></p></div>
+      <div class="cue-col"><div class="mono hint" id="hint"></div><a class="scroll-cue" href="#stage">Scroll <span aria-hidden="true">↓</span></a></div>
+    </div>
+  </div>
+</section>
+
+<section class="story">
+  <div class="stage" id="stage"><div class="rail mono" id="rail"></div></div>
+  <div class="steps" id="steps"></div>
+</section>
+
+<section class="end" id="explore">
+  <div class="end-head">
+    <div><h2 class="display">Take it apart.</h2></div>
+    <p>Drag to rotate, click a subsystem to isolate it, and use the slider to explode the robot.</p>
+  </div>
+  <div class="viewer" id="viewerBox"><div class="mono vload">3D model loads when you get here</div></div>
+  <div style="display:flex; gap:12px; flex-wrap:wrap; justify-content:center; margin-top:28px">
+    <a class="btn ghost" id="end3d" href="#">Open full screen ↗</a>
+    <a class="btn ghost" href="../index.html#robots">Back to portfolio</a>
+  </div>
+</section>
+
+<script type="module">
+import { robots } from './robots.js';
+const id = new URLSearchParams(location.search).get('robot');
+const cfg = robots[id] || robots.frc;
+const robotId = robots[id] ? id : 'frc';
+document.body.classList.add(robotId);
+const dir = cfg.renders || '';
+const reduce = matchMedia('(prefers-reduced-motion: reduce)').matches;
+
+document.title = cfg.name + ' — Zain Ali';
+document.getElementById('ghostName').textContent = cfg.name;
+document.getElementById('name').textContent = cfg.name;
+(cfg.awards || []).forEach(a => { const e = document.createElement('span'); e.textContent = a; document.getElementById('awards').appendChild(e); });
+// tilting only works with a mouse, so touch screens just get told to drag
+const HINT = matchMedia('(pointer: coarse)').matches ? 'Drag to spin' : 'Drag to spin · up/down to tilt';
+document.getElementById('hint').textContent = HINT;
+document.getElementById('intro').textContent = cfg.intro || '';
+const hero = document.getElementById('heroShot');
+hero.setAttribute('aria-label', cfg.name + ', full robot');
+const spin = cfg.spin, pad = (n, w) => String(n).padStart(w, '0');
+// frames come 12 to a sheet (4 across, 3 down): spin/<name>/r<ring>-<sheet>.webp
+const spinUrl = name => (r, k) => dir + spin.dir + name + '/r' + pad(r, 2) + '-' + k + '.webp';
+
+// A turntable made of real renders: one ring of frames per camera height, lowest first.
+// Drag sideways to spin, up/down (mouse) to move between heights. Each position shows one real
+// frame (blending ghosts); when you let go it eases onto the nearest ring.
+const spins = [];
+function turntable(canvas, counts, url, o = {}) {
+  const ctx = canvas.getContext('2d'); ctx.imageSmoothingQuality = 'high'; const max = counts.length - 1;
+  const t = { rings: counts.map(n => ({ n, frames: Array(n).fill(null) })), ang: o.angle || 0, extra: 0,
+    tilt: o.start ?? (max >> 1), vel: 0, need: true, active: !o.lazy, touched: false, dragging: false, shown: null, started: false };
+  t.gen = 0;
+  // Only the ring you are on and its neighbours are kept decoded. Holding every height at once is
+  // gigabytes of pixels; the browser then throws frames away and re-decodes them mid-spin (stutter).
+  const ring = r => { const rg = t.rings[r]; if (rg.loading) return; rg.loading = true; const n = rg.n, gen = t.gen; rg.ims = [];
+    for (let k = 0; k * 12 < n; k++) {
+      const im = new Image(); im.decoding = 'async'; rg.ims.push(im);
+      im.onload = () => { if (gen !== t.gen || !rg.loading) return;
+        // decode off the main thread before the frames become drawable
+        im.decode().catch(() => {}).then(() => { if (gen !== t.gen || !rg.loading) return;
+          const w = im.naturalWidth / 4, h = im.naturalHeight / 3;
+          if (!t.sized) { t.sized = true; canvas.width = w; canvas.height = h; ctx.imageSmoothingQuality = 'high'; t.shown = null; }
+          for (let p = 0; p < 12 && k * 12 + p < n; p++) rg.frames[k * 12 + p] = { im, x: (p % 4) * w, y: (p >> 2) * h, w, h };
+          t.need = true; }); };
+      im.src = url(r, k); } };
+  const drop = r => { const rg = t.rings[r]; if (!rg.loading) return; rg.loading = false; rg.frames.fill(null); (rg.ims || []).forEach(im => { im.onload = null; im.src = ''; }); rg.ims = null; };
+  t.near = () => { if (!t.started) return; const c = Math.round(t.tilt);
+    t.rings.forEach((_, r) => { if (Math.abs(r - c) <= 1) ring(r); else if (Math.abs(r - t.tilt) > 1.6) drop(r); }); };
+  t.load = () => { if (t.started) return; t.started = true; ring(Math.round(t.tilt));
+    const gen = t.gen; setTimeout(() => { if (gen === t.gen) t.near(); }, 1200); };
+  // free the decoded frames when this turntable is off screen
+  t.unload = () => { if (!t.started) return; t.started = false; t.gen++; t.shown = null;
+    t.rings.forEach((_, r) => drop(r)); };
+  // nearest loaded frame to a fractional position in a ring
+  const pick = (rg, f) => { const n = rg.n, c = Math.round(f); for (let d = 0; d <= Math.min(3, n / 2); d++) { const x = rg.frames[((c - d) % n + n) % n]; if (x) return x; const y = rg.frames[(c + d) % n]; if (y) return y; } return null; };
+  t.draw = () => { const rg = t.rings[Math.round(t.tilt)], a = t.ang + t.extra, im = pick(rg, (((a % 1) + 1) % 1) * rg.n) || (t.shown ? null : rg.frames.find(Boolean));
+    if (!im || im === t.shown) return; t.shown = im; ctx.clearRect(0, 0, canvas.width, canvas.height); ctx.drawImage(im.im, im.x, im.y, im.w, im.h, 0, 0, canvas.width, canvas.height); };
+  let last = null;
+  canvas.addEventListener('pointerdown', e => { t.dragging = t.touched = true; last = e; t.vel = 0; canvas.setPointerCapture(e.pointerId); canvas.classList.add('drag'); if (o.onGrab) o.onGrab(); });
+  canvas.addEventListener('pointermove', e => { if (!t.dragging) return;
+    const dx = e.clientX - last.clientX, dy = e.clientY - last.clientY, d = dx / canvas.clientWidth * 0.9;
+    t.ang += d; t.vel = d;
+    if (e.pointerType === 'mouse') { const r0 = Math.round(t.tilt); t.tilt = Math.min(max, Math.max(0, t.tilt + dy / canvas.clientHeight * Math.max(2.2, max * 1.2))); if (Math.round(t.tilt) !== r0) t.near(); }
+    last = e; t.need = true; });
+  const up = () => { t.dragging = false; t.lastUp = performance.now(); canvas.classList.remove('drag'); };
+  canvas.addEventListener('pointerup', up); canvas.addEventListener('pointercancel', up);
+  if (!o.lazy) t.load();
+  spins.push(t); return t;
+}
+(function loop(){
+  for (const t of spins) { if (!t.active) continue;
+    if (!t.dragging) {
+      if (Math.abs(t.vel) > 1e-4) { t.ang += t.vel; t.vel *= 0.92; t.need = true; }
+      else if (!reduce && (!t.touched || performance.now() - t.lastUp > 3000)) { t.drift = Math.min(1, (t.drift || 0) + 0.02); t.ang += 0.0008 * t.drift; t.need = true; } // idle spin, back 3 s after a drag
+      else t.drift = 0;
+      const tr = Math.round(t.tilt); if (Math.abs(t.tilt - tr) > 1e-3) { t.tilt += (tr - t.tilt) * 0.2; t.need = true; }
+    }
+    if (t.need) { t.need = false; t.draw(); }
+  }
+  requestAnimationFrame(loop);
+})();
+
+const hint = document.getElementById('hint');
+
+let heroT = null;
+if (spin && spin.hero) heroT = turntable(hero, spin.hero, spinUrl('hero'), { start: spin.start, onGrab: () => { hint.style.opacity = 0; } });
+if (heroT) new IntersectionObserver(es => { const on = es[0].isIntersecting; heroT.active = on;
+  if (on) { heroT.load(); heroT.need = true; } else heroT.unload(); }, { rootMargin:'300px 0px' }).observe(document.querySelector('.hero'));
+else {
+  hint.remove();
+  const hctx = hero.getContext('2d');
+  if (cfg.hero && cfg.renders) { const im = new Image(); im.onload = () => hctx.drawImage(im, 0, 0, hero.width, hero.height); im.src = dir + cfg.hero; }
+  else { // no renders yet: draw a placeholder card so the layout still reads
+    const g = hctx.createRadialGradient(640, 470, 40, 640, 470, 520); g.addColorStop(0, 'rgba(255,255,255,.06)'); g.addColorStop(1, 'rgba(255,255,255,0)');
+    hctx.fillStyle = g; hctx.fillRect(0, 0, 1280, 800);
+    hctx.setLineDash([8, 8]); hctx.strokeStyle = 'rgba(255,255,255,.16)'; hctx.lineWidth = 2; hctx.strokeRect(250, 220, 780, 440);
+    hctx.fillStyle = '#7d7d86'; hctx.font = '500 22px "JetBrains Mono", monospace'; hctx.textAlign = 'center'; hctx.fillText('RENDERS COMING SOON', 640, 448);
+  }
+}
+document.getElementById('end3d').href = 'index.html?robot=' + robotId;
+// embedded viewer: only load the 3D model when the visitor gets close, so the story stays light
+const box = document.getElementById('viewerBox');
+new IntersectionObserver((es, obs) => { if (es[0].isIntersecting) { obs.disconnect();
+  const f = document.createElement('iframe'); f.title = cfg.name + ' 3D viewer'; f.src = 'index.html?robot=' + robotId + '&embed'; f.allow = 'fullscreen'; box.appendChild(f); } }, { rootMargin:'600px 0px' }).observe(box);
+
+// build steps + stacked images
+const stage = document.getElementById('stage'), steps = document.getElementById('steps'), rail = document.getElementById('rail');
+const all = Object.assign({}, cfg.subsystems, cfg.extraSteps || {});
+const keys = (cfg.story || Object.keys(cfg.subsystems)).filter(k => all[k]), subT = [];
+keys.forEach((k, i) => {
+  const s = all[k], n = String(i+1).padStart(2,'0'), total = String(keys.length).padStart(2,'0');
+  const fig = document.createElement('figure');
+  const n3d = spin && spin.subs && spin.subs[k];
+  if (n3d) {
+    fig.innerHTML = `<canvas width="960" height="600" role="img"></canvas><div class="fbar"><div class="mono fhint"></div><button class="mono zbtn" type="button">+ Zoom</button></div>`;
+    fig.querySelector('.fhint').textContent = HINT;
+    // zoom in on the part; the zoomed view follows the cursor so you can look around
+    const zb = fig.querySelector('.zbtn'), cv = fig.querySelector('canvas');
+    const setZoom = on => { fig.classList.toggle('zoom', on); zb.textContent = on ? '− Zoom' : '+ Zoom'; if (!on) cv.style.transformOrigin = ''; };
+    zb.addEventListener('click', () => setZoom(!fig.classList.contains('zoom')));
+    cv.addEventListener('dblclick', () => setZoom(!fig.classList.contains('zoom')));
+    cv.addEventListener('pointermove', e => { if (!fig.classList.contains('zoom') || e.buttons) return; const r = fig.getBoundingClientRect();
+      cv.style.transformOrigin = `${(e.clientX - r.left) / r.width * 100}% ${(e.clientY - r.top) / r.height * 100}%`; });
+    const c = fig.querySelector('canvas'); c.setAttribute('aria-label', s.label);
+    subT[i] = turntable(c, Array(n3d).fill(36), spinUrl(k), { lazy: true, onGrab: () => { fig.querySelector('.fhint').style.opacity = 0; } });
+  } else fig.innerHTML = cfg.renders && s.img
+    ? `<img src="${dir + s.img}" alt="${s.label}" ${i > 1 ? 'loading="lazy"' : ''}>`
+    : `<div class="ph"><div><span class="mono">Render coming soon</span><b></b></div></div>`;
+  if (fig.querySelector('b')) fig.querySelector('b').textContent = s.label;
+  stage.appendChild(fig);
+  const step = document.createElement('article');
+  step.className = 'step'; step.id = k;
+  step.innerHTML = `<h2 class="display"></h2><p></p><div class="specs mono"></div>`;
+  step.querySelector('h2').textContent = s.label;
+  step.querySelector('p').textContent = s.blurb || '';
+  const sp = step.querySelector('.specs'); (s.specs || []).forEach(t => { const e = document.createElement('span'); e.textContent = t; sp.appendChild(e); });
+  steps.appendChild(step);
+  const a = document.createElement('a'); a.href = '#' + k; a.innerHTML = `<i></i>${s.label}`; rail.appendChild(a);
+});
+const figs = [...stage.querySelectorAll('figure')], arts = [...steps.children], links = [...rail.children];
+function activate(i){ figs.forEach((f,j) => f.classList.toggle('on', j === i));
+  subT.forEach((t, j) => { if (!t) return; t.active = j === i; if (j === i) { t.load(); t.need = true; } else if (j !== i + 1) t.unload(); });
+  if (subT[i + 1]) setTimeout(() => subT[i + 1] && subT[i + 1].load(), 2500); // warm the next one
+  arts.forEach((a,j) => a.classList.toggle('on', j === i)); links.forEach((a,j) => a.classList.toggle('on', j === i)); }
+activate(0);
+// pick the step from scroll position, with some slack, so a small nudge past a boundary doesn't flip the picture:
+// moving on needs the next step's top above 35% of the screen, going back needs this step's top below 65%
+let cur = 0;
+function pickStep(){ const h = innerHeight; let i = cur;
+  while (arts[i + 1] && arts[i + 1].getBoundingClientRect().top < h * 0.35) i++;
+  while (i > 0 && arts[i].getBoundingClientRect().top > h * 0.65) i--;
+  if (i !== cur) { cur = i; activate(i); } }
+addEventListener('scroll', () => requestAnimationFrame(pickStep), { passive:true });
+new IntersectionObserver(es => { const on = es[0].isIntersecting;
+  subT.forEach((t, j) => { if (!t) return; if (on && j === cur) { t.active = true; t.load(); t.need = true; } else if (!on) { t.active = false; t.unload(); } });
+}, { rootMargin:'300px 0px' }).observe(document.querySelector('.story'));
+
+// hero: robot rises and shrinks a little as you scroll, name fades
+const heroSec = document.querySelector('.hero'), ghost = document.getElementById('ghostName'), meta = document.querySelector('.hero .meta');
+function onScroll(){
+  const r = heroSec.getBoundingClientRect(), p = Math.min(1, Math.max(0, -r.top / (r.height - innerHeight)));
+  if (!reduce && heroT) { heroT.extra = p * 0.5; heroT.need = true; }
+  if (!reduce) hero.style.transform = `scale(${1 - Math.max(0, p - 0.7) * 0.4})`;
+  hero.style.opacity = String(1 - Math.max(0, p - 0.85) * 6.6);
+  ghost.style.opacity = String(1 - p);
+  meta.style.opacity = String(Math.max(0, 1 - p * 1.6));
+}
+addEventListener('scroll', () => requestAnimationFrame(onScroll), { passive:true }); onScroll();
+</script>
+</body>
+</html>

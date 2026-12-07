@@ -1,0 +1,114 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Smart FRC Scouting Platform — Zain Ali</title>
+<meta name="description" content="A full-stack FRC scouting and analysis platform built by Zain Ali with luidevo: GraphQL, The Blue Alliance data and Gemini match strategy.">
+<meta name="theme-color" content="#050506">
+<link rel="preload" href="fonts/instrument-sans-latin-wght-normal.woff2" as="font" type="font/woff2" crossorigin>
+<link rel="preload" href="fonts/inter-tight-latin-wght-normal.woff2" as="font" type="font/woff2" crossorigin>
+<link rel="stylesheet" href="css/fonts.css">
+<link rel="stylesheet" href="css/site.css">
+</head>
+<body>
+
+<span id="top"></span>
+<nav id="nav">
+  <div class="wrap">
+    <a class="brand" href="index.html">ZAIN ALI</a>
+    <div class="links">
+      <a href="index.html#projects" aria-current="page">Projects</a>
+      <a href="experience.html">Experience</a>
+      <a href="about.html">About</a>
+      <a href="index.html#contact">Contact</a>
+      <a class="btn" href="images/zain_resume.pdf" target="_blank" rel="noopener">Resume ↗</a>
+    </div>
+  </div>
+</nav>
+
+<main>
+<section class="block page-top proj-hero">
+  <div class="wrap">
+    <a class="mono back-link rv" href="index.html#projects">← Projects</a>
+    <h1 class="display rv">Scouting Platform</h1>
+    <p class="proj-lede rv">Scouting data in, match strategy out: a full-stack analysis app for the 2026 REBUILT season.</p>
+    <div class="proj-meta rv">
+      <span class="mono">React · GraphQL · Prisma · Gemini</span>
+      <span class="mono">Built with luidevo</span>
+      <a class="btn" href="https://github.com/LUIDevo/frc-graphql-app" target="_blank" rel="noopener">GitHub ↗</a>
+    </div>
+    <figure class="proj-shot-wrap rv">
+      <div class="tile proj-shot"><img src="images/proj-3.jpg" alt="Teams at Event view of the scouting platform"></div>
+      <figcaption class="mono">Teams at an event, with record, OPR and how many scouting logs each one has.</figcaption>
+    </figure>
+  </div>
+</section>
+<section class="block">
+  <div class="wrap proj-two">
+    <h2 class="tb-title rv">The idea</h2>
+    <div class="rv">
+      <div class="proj-text">
+        <p>The scouting app collects the data. This one makes sense of it. It pulls live event data from The Blue Alliance, merges it with our own scouting logs, and turns all of that into something you can actually plan a match with.</p>
+      </div>
+    </div>
+  </div>
+</section>
+<section class="block">
+  <div class="wrap proj-two">
+    <h2 class="tb-title rv">Under the hood</h2>
+    <div class="rv">
+      <div class="arch" aria-label="Architecture">
+        <div><span class="mono">Frontend</span><b>React, Tailwind, Apollo Client</b></div>
+        <i aria-hidden="true">→</i>
+        <div><span class="mono">Backend</span><b>Apollo Server (GraphQL), Prisma, SQLite</b></div>
+        <i aria-hidden="true">→</i>
+        <div><span class="mono">Outside data</span><b>The Blue Alliance, Gemini</b></div>
+      </div>
+      <ul class="proj-list">
+        <li><b>AI match strategy.</b> Give it two alliances and it builds a prompt from the REBUILT rules and everything we know about the six teams, then Gemini sends back a full strategy breakdown, quoting our scouts' notes.</li>
+        <li><b>The Blue Alliance built in.</b> Rankings, records, stats and the match schedule are pulled at the start of an event and stored locally, so it all works offline.</li>
+        <li><b>Find similar teams.</b> Each team becomes a 7-number vector from its stats, so you can ask which teams play most like a given one.</li>
+        <li><b>Sentiment on scout notes.</b> Reports get scored on words like "crash" or "reliable", so you can see how a robot is viewed without reading every note.</li>
+        <li><b>A data pipeline that doesn't fall over.</b> CSV logs are batch-loaded in transactions, and anything that can't be matched goes in a bucket with the reason.</li>
+      </ul>
+    </div>
+  </div>
+</section>
+</main>
+
+<footer class="site-foot">
+  <div class="wrap">
+    <div class="foot-grid">
+      <div class="foot-id">
+        <a class="brand" href="index.html">ZAIN ALI</a>
+        <p>Engineering student based in Toronto. I build robots, hardware and the software around them.</p>
+        <a class="foot-mail" href="mailto:zain.salman@hotmail.com">zain.salman@hotmail.com</a>
+      </div>
+      <div>
+        <div class="mono">Pages</div>
+        <ul>
+          <li><a href="index.html#projects">Projects</a></li>
+          <li><a href="experience.html">Experience</a></li>
+          <li><a href="about.html">About</a></li>
+          <li><a href="index.html#contact">Contact</a></li>
+        </ul>
+      </div>
+      <div>
+        <div class="mono">Elsewhere</div>
+        <ul>
+          <li><a href="https://github.com/zaina1405" target="_blank" rel="noopener">GitHub ↗</a></li>
+          <li><a href="https://www.linkedin.com/in/zain-ali822/" target="_blank" rel="noopener">LinkedIn ↗</a></li>
+          <li><a href="https://devpost.com/zain-ali" target="_blank" rel="noopener">Devpost ↗</a></li>
+          <li><a href="images/zain_resume.pdf" target="_blank" rel="noopener">Resume ↗</a></li>
+        </ul>
+      </div>
+    </div>
+    <div class="foot-base mono"><span>© 2026 Zain Ali</span><a href="#top">Back to top ↑</a></div>
+  </div>
+</footer>
+
+<script src="js/site.js"></script>
+<script data-goatcounter="https://zainali822.goatcounter.com/count" async src="//gc.zgo.at/count.js"></script>
+</body>
+</html>
