@@ -1,0 +1,138 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>QuackBack — Zain Ali</title>
+<meta name="description" content="QuackBack: learn by teaching Sam, an AI duck who plays a confused student. A team project by Zain Ali and four teammates.">
+<meta name="theme-color" content="#050506">
+<link rel="preload" href="fonts/instrument-sans-latin-wght-normal.woff2" as="font" type="font/woff2" crossorigin>
+<link rel="preload" href="fonts/inter-tight-latin-wght-normal.woff2" as="font" type="font/woff2" crossorigin>
+<link rel="stylesheet" href="css/fonts.css">
+<link rel="stylesheet" href="css/site.css">
+</head>
+<body>
+
+<span id="top"></span>
+<nav id="nav">
+  <div class="wrap">
+    <a class="brand" href="index.html">ZAIN ALI</a>
+    <div class="links">
+      <a href="index.html#projects" aria-current="page">Projects</a>
+      <a href="experience.html">Experience</a>
+      <a href="about.html">About</a>
+      <a href="index.html#contact">Contact</a>
+      <a class="btn" href="images/zain_resume.pdf" target="_blank" rel="noopener">Resume ↗</a>
+    </div>
+  </div>
+</nav>
+
+<!-- EXPERIENCE -->
+<main>
+<section class="block page-top proj-hero">
+  <div class="wrap">
+    <a class="mono back-link rv" href="index.html#projects">← Projects</a>
+    <h1 class="display rv qb-h1"><img class="qb-mark" src="images/quackback-mark.svg" alt="">QuackBack</h1>
+    <p class="proj-lede rv">Learn by teaching Sam, a confused duck student who asks the hard questions.</p>
+    <div class="proj-meta rv">
+      <span class="mono">Team project · 5 people</span>
+      <span class="mono">FastAPI · OpenAI · Web Speech API · Render</span>
+      <a class="btn" href="https://github.com/zaina1405/Quackback" target="_blank" rel="noopener">GitHub ↗</a>
+    </div>
+    <figure class="proj-shot-wrap rv">
+      <div class="tile proj-shot"><video class="tile-video" autoplay muted loop playsinline preload="metadata" poster="images/quackback-demo-poster.jpg" aria-label="Screen recording of a QuackBack study session: picking a topic, teaching Sam, and Sam's quiz"><source src="videos/quackback-demo.webm" type="video/webm"><source src="videos/quackback-demo.mp4" type="video/mp4"></video></div>
+      <figcaption class="mono">Teaching Sam about photosynthesis in the app's demo mode, which uses sample replies.</figcaption>
+    </figure>
+  </div>
+</section>
+
+<section class="block">
+  <div class="wrap proj-two">
+    <h2 class="tb-title rv">The idea</h2>
+    <div class="proj-text rv">
+      <p>Explaining something out loud is one of the best ways to find out whether you really understand it. Most AI study tools explain things to you. QuackBack flips that: you teach the AI.</p>
+      <p>You pick a topic and start talking. Sam, an AI playing a curious but confused student, only "learns" what you actually say. Sam asks why and how, asks for examples, repeats vague parts back to you, and sometimes says something slightly wrong to see if you catch it.</p>
+    </div>
+  </div>
+</section>
+
+<section class="block">
+  <div class="wrap">
+    <h2 class="tb-title rv">How a session works</h2>
+    <ol class="steps4">
+      <li class="rv"><span class="mono">01</span><h3>Pick a topic</h3><p>Optionally paste or upload your notes, then choose who's listening: a curious 10-year-old or a skeptical professor.</p></li>
+      <li class="rv"><span class="mono">02</span><h3>Teach out loud</h3><p>Talk with the mic or type. Voice uses the browser's own speech recognition and speech synthesis, so it costs nothing.</p></li>
+      <li class="rv"><span class="mono">03</span><h3>Sam pushes back</h3><p>After a few turns Sam switches to quiz mode. Stuck? Hints escalate from a nudge, to the missing concept, to the answer.</p></li>
+      <li class="rv"><span class="mono">04</span><h3>Get your score</h3><p>A preparedness report: accuracy, completeness and handling questions, with your own words quoted where the gaps were.</p></li>
+    </ol>
+  </div>
+</section>
+
+<section class="block">
+  <div class="wrap">
+    <h2 class="tb-title rv">Two Sams</h2>
+    <div class="personas">
+      <div class="persona rv"><span class="mono">Persona 1</span><h3>Curious 10-year-old</h3><p>Bright but new to the topic. Asks the simple, blunt questions adults are too polite to ask, and gets visibly excited when something clicks.</p></div>
+      <div class="persona rv"><span class="mono">Persona 2</span><h3>Skeptical professor</h3><p>Polite but hard to impress. Pushes on definitions, asks for evidence, and notices when an answer is hand-wavy or skips a step.</p></div>
+    </div>
+  </div>
+</section>
+
+<section class="block">
+  <div class="wrap proj-two">
+    <h2 class="tb-title rv">Under the hood</h2>
+    <div class="rv">
+      <div class="arch" aria-label="Architecture">
+        <div><span class="mono">Web app</span><b>Mic in, Sam's voice out</b></div>
+        <i aria-hidden="true">→</i>
+        <div><span class="mono">FastAPI backend</span><b>Sessions, replies, hints, scoring</b></div>
+        <i aria-hidden="true">→</i>
+        <div><span class="mono">OpenAI API</span><b>Sam and the grader</b></div>
+      </div>
+      <ul class="proj-list">
+        <li>Sam only learns what you say. The prompt forbids filling gaps from its own knowledge, so the score reflects your explanation.</li>
+        <li>Replies are one to three short spoken sentences, because latency kills a voice demo.</li>
+        <li>With no API key the backend runs in mock mode with canned replies, so the frontend could be built and tested without one.</li>
+        <li>A pytest suite runs offline, and the backend deploys to Render in one click.</li>
+      </ul>
+    </div>
+  </div>
+</section>
+</main>
+</main>
+
+<footer class="site-foot">
+  <div class="wrap">
+    <div class="foot-grid">
+      <div class="foot-id">
+        <a class="brand" href="index.html">ZAIN ALI</a>
+        <p>Engineering student based in Toronto. I build robots, hardware and the software around them.</p>
+        <a class="foot-mail" href="mailto:zain.salman@hotmail.com">zain.salman@hotmail.com</a>
+      </div>
+      <div>
+        <div class="mono">Pages</div>
+        <ul>
+          <li><a href="index.html#projects">Projects</a></li>
+          <li><a href="experience.html">Experience</a></li>
+          <li><a href="about.html">About</a></li>
+          <li><a href="index.html#contact">Contact</a></li>
+        </ul>
+      </div>
+      <div>
+        <div class="mono">Elsewhere</div>
+        <ul>
+          <li><a href="https://github.com/zaina1405" target="_blank" rel="noopener">GitHub ↗</a></li>
+          <li><a href="https://www.linkedin.com/in/zain-ali822/" target="_blank" rel="noopener">LinkedIn ↗</a></li>
+          <li><a href="https://devpost.com/zain-ali" target="_blank" rel="noopener">Devpost ↗</a></li>
+          <li><a href="images/zain_resume.pdf" target="_blank" rel="noopener">Resume ↗</a></li>
+        </ul>
+      </div>
+    </div>
+    <div class="foot-base mono"><span>© 2026 Zain Ali</span><a href="#top">Back to top ↑</a></div>
+  </div>
+</footer>
+
+<script src="js/site.js"></script>
+<script data-goatcounter="https://zainali822.goatcounter.com/count" async src="//gc.zgo.at/count.js"></script>
+</body>
+</html>
