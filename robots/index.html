@@ -369,7 +369,9 @@ function setupMotions(root){
     const parts = [];
     for (const p of mo.parts) {
       const nodes = [];
-      model.traverse(o => { if (p.match.some(m => norm(o.name).startsWith(norm(m))) && !nodes.some(n => isAncestor(n, o))) nodes.push(o); });
+      let scope = model;
+      if (mo.within) model.traverse(o => { if (scope === model && norm(o.name).startsWith(norm(mo.within))) scope = o; });
+      scope.traverse(o => { if (p.match.some(m => norm(o.name).startsWith(norm(m))) && !nodes.some(n => isAncestor(n, o))) nodes.push(o); });
       for (const node of nodes) {
         const toParent = new THREE.Matrix4().copy(node.parent.matrixWorld).invert().multiply(model.matrixWorld);
         const part = { node, p0: node.position.clone(), q0: node.quaternion.clone() };
@@ -384,7 +386,8 @@ function setupMotions(root){
         parts.push(part);
       }
     }
-    if (parts.length) { const m = { ...mo, parts, t: 0, goal: 0 }; poseMotion(m); motions.push(m); }  // start stowed, like the start of a match
+    if (parts.length && mo.index) { const m = { ...mo, parts, t: 1, from: 0, to: 0 }; motions.push(m); continue; }
+    if (parts.length) { const t = mo.start ?? 0; const m = { ...mo, parts, t, goal: t }; poseMotion(m); motions.push(m); }  // intake/hopper start stowed, like the start of a match
   }
 }
 const _q = new THREE.Quaternion(), _v = new THREE.Vector3();
@@ -392,7 +395,8 @@ function poseMotion(m){
   const k = 1 - ease(m.t);   // 0 = as modelled, 1 = stowed
   for (const p of m.parts) {
     if (p.axis) {
-      _q.setFromAxisAngle(p.axis, p.angle * k);
+      // indexing mechanisms (spindexer) turn by a fixed step per click instead of toggling
+      _q.setFromAxisAngle(p.axis, m.index ? THREE.MathUtils.degToRad(m.from + (m.to - m.from) * ease(m.t)) : p.angle * k);
       p.node.position.copy(p.p0).sub(p.pivot).applyQuaternion(_q).add(p.pivot);
       p.node.quaternion.copy(_q).multiply(p.q0);
     } else p.node.position.copy(p.p0).addScaledVector(p.offset, k);
@@ -401,6 +405,7 @@ function poseMotion(m){
 function stepMotions(dt){
   let busy = false;
   for (const m of motions) {
+    if (m.index) { if (m.t < 1) { m.t = Math.min(1, m.t + dt / (m.seconds || 0.8)); poseMotion(m); busy = true; } continue; }
     if (m.t === m.goal) continue;
     m.t = m.goal > m.t ? Math.min(m.goal, m.t + dt / (m.seconds || 1.2)) : Math.max(m.goal, m.t - dt / (m.seconds || 1.2));
     poseMotion(m); busy = true;
@@ -414,12 +419,17 @@ function buildMotionUI(){
   for (const m of motions) {
     const b = document.createElement('button'); b.className = 'reset';
     const label = () => b.textContent = (m.goal ? m.off : m.on);
+    if (m.index) {
+      b.textContent = m.on;
+      m.label = () => { m.from = m.from + (m.to - m.from) * ease(m.t); m.to += m.index; m.t = 0; };
+      b.addEventListener('click', m.label); box.appendChild(b); continue;
+    }
     m.label = label;
     b.addEventListener('click', () => { m.goal = m.goal ? 0 : 1; label(); });
     label(); box.appendChild(b);
   }
   // show them off once: deploy everything shortly after the model appears
-  if (!reduceMotion) setTimeout(() => motions.forEach((m, i) => setTimeout(() => { m.goal = 1; m.label(); }, i * 500)), 900);
+  if (!reduceMotion) setTimeout(() => motions.filter(m => m.auto !== false).forEach((m, i) => setTimeout(() => { m.goal = 1; m.label(); }, i * 500)), 900);
 }
 
 /* ---------- explode ---------- */
