@@ -136,12 +136,12 @@ document.title = cfg.name + ' — Zain Ali';
 /* ---------- renderer / scene ---------- */
 const stage = document.getElementById('stage');
 const renderer = new THREE.WebGLRenderer({ antialias:true, powerPreference:'high-performance' });
-renderer.setPixelRatio(Math.min(devicePixelRatio, 1.5));
+renderer.setPixelRatio(Math.min(devicePixelRatio, 2));
 renderer.setSize(innerWidth, innerHeight);
-renderer.toneMapping = THREE.ACESFilmicToneMapping;
-renderer.toneMappingExposure = 1.0;
+renderer.toneMapping = THREE.NeutralToneMapping; // keeps CAD colours true while rolling off highlights
+renderer.toneMappingExposure = 0.95;
 renderer.shadowMap.enabled = true;
-renderer.shadowMap.type = THREE.PCFShadowMap;
+renderer.shadowMap.type = THREE.PCFSoftShadowMap;
 renderer.shadowMap.autoUpdate = false; // static scene: re-render shadows only when parts move
 stage.appendChild(renderer.domElement);
 
@@ -154,7 +154,8 @@ const scene = new THREE.Scene();
 scene.background = new THREE.Color(0x050506);
 scene.fog = new THREE.Fog(0x050506, 6, 18);
 const pmrem = new THREE.PMREMGenerator(renderer);
-scene.environment = pmrem.fromScene(new RoomEnvironment(), 0.04).texture;
+scene.environment = pmrem.fromScene(new RoomEnvironment(), 0.02).texture;
+scene.environmentIntensity = 0.75; // darker studio, so metal reads as metal instead of flat white
 
 const camera = new THREE.PerspectiveCamera(35, innerWidth/innerHeight, 0.01, 200);
 const controls = new OrbitControls(camera, renderer.domElement);
@@ -171,7 +172,7 @@ if (params.has('embed')) {
 }
 
 const key = new THREE.DirectionalLight(0xffffff, 2.2); key.position.set(3,7,4); scene.add(key);
-key.castShadow = true; key.shadow.mapSize.set(1024,1024); key.shadow.bias = -0.0004; key.shadow.normalBias = 0.02;
+key.castShadow = true; key.shadow.mapSize.set(2048,2048); key.shadow.radius = 4; key.shadow.bias = -0.0004; key.shadow.normalBias = 0.02;
 Object.assign(key.shadow.camera, { left:-2.5, right:2.5, top:2.5, bottom:-2.5, near:1, far:20 });
 const rim = new THREE.DirectionalLight(0xc8d8ff, 0.8); rim.position.set(-5,3,-4); scene.add(rim);
 scene.add(new THREE.HemisphereLight(0xbfd4ff, 0x080808, 0.5));
@@ -217,11 +218,12 @@ function studioMaterials(root){
         m.roughness = 0.1; m.metalness = 0; m.opacity = 0.14; m.depthWrite = false; m.envMapIntensity = 0.35; m.color.set(0xdfe9f2);
         o.castShadow = false;
       } else if (hsl.s < 0.12 && hsl.l > 0.55) {        // bare aluminium
-        m.metalness = 0.85; m.roughness = 0.32;
+        m.metalness = 0.9; m.roughness = 0.28; m.envMapIntensity = 1.3; m.color.multiplyScalar(0.75); // bare aluminium is greyer than CAD white
       } else if (hsl.s < 0.12) {                        // black / grey plastic, motors, belts
-        m.metalness = 0.15; m.roughness = 0.6;
+        m.metalness = 0.05; m.roughness = 0.5; m.envMapIntensity = 0.8;
       } else {                                          // painted / coloured parts
-        m.metalness = 0.1; m.roughness = 0.45;
+        m.metalness = 0.05; m.roughness = 0.55; m.envMapIntensity = 1.0;
+        if (hsl.l > 0.35) m.color.offsetHSL(0, 0, -0.12); // CAD colours are pastel next to real paint and fabric
       }
       m.side = THREE.FrontSide; // CAD solids are closed; halves overdraw
     }
@@ -458,9 +460,9 @@ buildList();
 // ground grid that fades out
 const grid = new THREE.GridHelper(12, 48, 0x2a2a2e, 0x16161a);
 grid.position.y = new THREE.Box3().setFromObject(robot).min.y - 0.001;
-grid.material.transparent = true; grid.material.opacity = .6;
+grid.material.transparent = true; grid.material.opacity = .3;
 scene.add(grid);
-const shadowFloor = new THREE.Mesh(new THREE.PlaneGeometry(12,12), new THREE.ShadowMaterial({ opacity:.45 }));
+const shadowFloor = new THREE.Mesh(new THREE.PlaneGeometry(12,12), new THREE.ShadowMaterial({ opacity:.6 }));
 shadowFloor.rotation.x = -Math.PI/2; shadowFloor.position.y = grid.position.y + 0.0005; shadowFloor.receiveShadow = true;
 scene.add(shadowFloor);
 renderer.shadowMap.needsUpdate = true;
