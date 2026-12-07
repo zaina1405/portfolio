@@ -96,7 +96,8 @@ export const robots = {
       subs: { drivetrain: 6, intake: 6, spindexer: 6, shooter: 6 } },
     // pivots from the Onshape mates (spindexer Revolute 1, hood Revolute 1, -15 to 0 deg); V2 turned the shooter 180 deg
     motions: [
-      { key: 'spindexer', on: 'Cycle', index: 120, seconds: 0.8, at: 1.2, within: '00_Spindexer',
+      // rest -12: the CAD has a ball sitting inside the locked transfer arm; 12 degrees on it sits just past the arm, ready to shoot
+      { key: 'spindexer', on: 'Cycle', index: -120, rest: -12, seconds: 0.8, at: 1.2, within: '00_Spindexer',
         parts: [{ match: ['Rotor'], rotate: { axis: [0, 0, -1], pivot: [0, 0.064, 0.058], stowed: 0 } }] },   // counter-clockwise from above
       { key: 'hood', on: 'Lower hood', off: 'Raise hood', seconds: 1.0, within: 'Shooter', start: 1, at: 0,
         parts: [{ match: ['Moving Hood'], rotate: { axis: [-1, 0, 0], pivot: [0, -0.0856, 0.2614], stowed: -15 } },
@@ -114,8 +115,13 @@ export const robots = {
     // Shoot button (no physics): the ball at `feed` rises to `entry`, rides round the flywheel (axis at y,z = `axis`)
     // and leaves where the hood's rear roller (`exitAt`) is, so raising the hood changes the shot. Times in seconds.
     shoot: { within: 'Rotor', balls: /^Opaque\((145,7,255|0,192,0)\)/, cycle: 'spindexer', flywheel: 'shooter',
-      on: 'Shoot', reload: 'Reload balls', feed: [0.0748, 0.0357], entry: [-0.02, -0.0185, 0.18], axis: [-0.086, 0.26],
-      exitAt: 'Shooter Spin Roller', lift: 0.5, arc: 0.2, flight: 1.3, speed: 2.4, gravity: 2.5 },
+      on: 'Shoot', reload: 'Reload balls', feed: [0.079, 0.0515], entry: [-0.02, -0.0185, 0.18], axis: [-0.086, 0.26],
+      exitAt: 'Shooter Spin Roller', ride: 0.3, lift: 0.35, arc: 0.2, flight: 1.3, speed: 2.4, gravity: 2.5,
+      // Cycle turns the spindexer one way and the transfer arm folds back to let balls past; Shoot turns it the other way
+      // (shootTurn) and the arm locks, so the ball rides up it (to rampAt degrees round the spindexer, rising rampRise) into the flywheel
+      shootTurn: 120, rampAt: 328, rampRise: 0.05, pivot: [0, 0.064, 0.1236], podRadius: 0.08, radius: 0.0635,
+      flap: { within: '00_Spindexer', mesh: /^Opaque\(230,230,230\)/, box: [[0.04, -0.04, 0.11], [0.09, 0, 0.22]],
+              hinge: [0.0655, -0.022, 0.205], axis: [0.6, -0.8, 0], max: 90 } },
     // finishes keyed by Fusion appearance name, matched to the renders
     finishes: [
       { re: /Phenolic/, color: '#c2611f', opacity: 0.55, metalness: 0, roughness: 0.15 },
