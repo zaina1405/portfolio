@@ -182,7 +182,7 @@ function turntable(canvas, counts, url, o = {}) {
   for (const t of spins) { if (!t.active) continue;
     if (!t.dragging) {
       if (Math.abs(t.vel) > 1e-4) { t.ang += t.vel; t.vel *= 0.92; t.need = true; }
-      else if (!reduce && (!t.touched || performance.now() - t.lastUp > 5000)) { t.drift = Math.min(1, (t.drift || 0) + 0.02); t.ang += 0.0008 * t.drift; t.need = true; } // idle spin, back 5 s after a drag
+      else if (!reduce && (!t.touched || performance.now() - t.lastUp > 3000)) { t.drift = Math.min(1, (t.drift || 0) + 0.02); t.ang += 0.0008 * t.drift; t.need = true; } // idle spin, back 3 s after a drag
       else t.drift = 0;
       const tr = Math.round(t.tilt); if (Math.abs(t.tilt - tr) > 1e-3) { t.tilt += (tr - t.tilt) * 0.2; t.need = true; }
     }
