@@ -496,7 +496,7 @@ function stepMotions(dt){
 }
 function buildMotionUI(){
   if (!motions.length) return;
-  if (/debug/.test(location.search)) window.__m = motions;
+  if (/debug/.test(location.search)) { window.__m = motions; window.THREE = THREE; }
   if (/debug/.test(location.search)) console.log('motions', motions.map(m => m.key + ':' + m.parts.length + ':' + m.parts.map(p => p.axis && p.axis.toArray().map(v => v.toFixed(1)).join('/')).join(' ')).join(' | '));
   const box = document.getElementById('motionBtns'); document.getElementById('motion').hidden = false;
   for (const m of motions) {
