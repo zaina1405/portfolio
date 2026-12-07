@@ -79,14 +79,26 @@ export const robots = {
     // pivots from the Onshape mates (spindexer Revolute 1, hood Revolute 1, -15 to 0 deg); V2 turned the shooter 180 deg
     motions: [
       { key: 'spindexer', on: 'Index spindexer', index: 120, seconds: 0.8, at: 1.2, within: '00_Spindexer',
-        parts: [{ match: ['Rotor'], rotate: { axis: [0, 0, 1], pivot: [0, 0.064, 0.058], stowed: 0 } }] },
+        parts: [{ match: ['Rotor'], rotate: { axis: [0, 0, -1], pivot: [0, 0.064, 0.058], stowed: 0 } }] },   // counter-clockwise from above
       { key: 'hood', on: 'Lower hood', off: 'Raise hood', seconds: 1.0, within: 'Shooter', start: 1, at: 0,
-        parts: [{ match: ['Moving Hood'], rotate: { axis: [-1, 0, 0], pivot: [0, -0.0856, 0.2614], stowed: 15 } }] },
+        parts: [{ match: ['Moving Hood'], rotate: { axis: [-1, 0, 0], pivot: [0, -0.0856, 0.2614], stowed: -15 } }] },
       { key: 'rollers', on: 'Run intake', off: 'Stop intake', spin: 900, at: 2.2, within: 'Intake Assembly',
-        parts: [{ match: ['Intake Spin'], rotate: { axis: [1, 0, 0] } }] },
+        parts: [{ match: ['Intake Spin', 'Spin 24t'], rotate: { axis: [1, 0, 0] } }] },
       { key: 'shooter', on: 'Spin up shooter', off: 'Stop shooter', spin: 720, at: 0, within: 'Shooter',
         parts: [{ match: ['Shooter Spin Flywheel'], rotate: { axis: [1, 0, 0] } },
-                { match: ['Shooter Spin Roller'], rotate: { axis: [1, 0, 0], rate: -3 } }] }
+                { match: ['Shooter Spin Roller'], rotate: { axis: [1, 0, 0], rate: -3 } },
+                { match: ['Spin 30t', 'Spin 45t', 'Spin 15t', 'Spin 32Tooth', 'Spin Spur gear (34'], rotate: { axis: 'auto' } }] },
+      { key: 'drive', on: 'Drive', off: 'Stop driving', spin: 360, at: 3.2, within: 'Drivetrain Assembly',
+        parts: [{ match: ['Spin Mecanum', 'Spin 16t', 'Spin 24t', 'Spin Shaft Hub'], rotate: { axis: 'auto' } }] }
+    ],
+    // finishes keyed by Fusion appearance name, matched to the renders
+    finishes: [
+      { re: /Phenolic/, color: '#c2611f', opacity: 0.55, metalness: 0, roughness: 0.15 },
+      { re: /Opaque\((2,61,210|0,94,184)\)/, color: '#123a8f', metalness: 0.75, roughness: 0.35, envMapIntensity: 1.4 },
+      { re: /Anodized|Opaque\((59,97,180|97,122,201)\)/, metalness: 0.75, roughness: 0.3, envMapIntensity: 1.4 },
+      { re: /Opaque\(202,209,238\)/, color: '#b8bcc4', metalness: 0.85, roughness: 0.3, envMapIntensity: 1.3 },
+      { re: /Polished|Chrome|Steel|Opaque\((135,140,140|154,165,175|165,158,150|198,193,188|165,165,165)\)/, metalness: 0.9, roughness: 0.25, envMapIntensity: 1.3 },
+      { re: /ABS \(White\)|Opaque\((229,234,237|234,234,234|230,230,230)\)/, color: '#eeeeec', metalness: 0, roughness: 0.45 }
     ],
     intro: 'Our rookie FTC robot, designed and built in one semester. Mecanum base, rubber-band ground intake, a colour-sorting spindexer and an adjustable-hood shooter that scores from anywhere on the field.',
     story: ['drivetrain', 'intake', 'spindexer', 'shooter', 'software', 'iteration'],
