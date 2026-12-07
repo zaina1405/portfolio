@@ -107,6 +107,10 @@
     <input id="explode" type="range" min="0" max="1" step="0.01" value="0">
     <button class="reset" id="reset">Show full robot</button>
   </div>
+  <div class="panel slider" id="motion" hidden>
+    <div class="mono">Mechanisms</div>
+    <div id="motionBtns" style="display:flex;flex-wrap:wrap;gap:8px"></div>
+  </div>
   <div class="hint mono">Drag to rotate · Scroll to zoom<br>Click a part to isolate<br><span id="phNote"></span></div>
   <div class="panel mono" id="swHint" hidden style="color:var(--accent);line-height:1.7">Your browser is drawing 3D without the graphics card, so this will be slow. Turn on hardware acceleration in your browser settings, then reload.</div>
 </aside>
@@ -291,9 +295,13 @@ function indexSubsystems(root){
   // Performance: a CAD export is hundreds of small meshes = hundreds of draw calls.
   // Merge each subsystem (and the leftovers) into one mesh per material.
   if (cfg.model) {
-    for (const f of found) mergeByMaterial(f.obj, () => true);
+    setupMotions(root);
+    const movers = motions.flatMap(m => m.parts.map(p => p.node));
+    const still = o => !movers.some(n => isAncestor(n, o));
+    for (const f of found) mergeByMaterial(f.obj, still);
+    for (const n of movers) mergeByMaterial(n, () => true);
     const other = new THREE.Group(); other.name = '__other'; root.add(other); other.updateMatrixWorld(true);
-    mergeByMaterial(root, o => !found.some(f => isAncestor(f.obj, o)), other);
+    mergeByMaterial(root, o => still(o) && !found.some(f => isAncestor(f.obj, o)), other);
   }
 
   const all = new THREE.Box3().setFromObject(root);
@@ -349,6 +357,70 @@ function mergeByMaterial(group, include, target = group){
 }
 const isAncestor = (a, o) => { for (let p = o.parent; p; p = p.parent) if (p === a) return true; return false; };
 function subOf(obj){ for (let o = obj; o; o = o.parent) { const s = subs.find(s => s.obj === o); if (s) return s; } return null; }
+
+/* ---------- mechanisms (from the CAD mates) ---------- */
+// cfg.motions: each moves CAD nodes between "stowed" (t=0) and the pose they were modelled in (t=1).
+// Axes, pivots and travel are in the CAD file's own coordinates (metres, Z up).
+let motions = [];
+function setupMotions(root){
+  const model = root.children[0] || root;   // gltf scene = CAD coordinates
+  root.updateMatrixWorld(true);
+  for (const mo of cfg.motions || []) {
+    const parts = [];
+    for (const p of mo.parts) {
+      const nodes = [];
+      model.traverse(o => { if (p.match.some(m => norm(o.name).startsWith(norm(m))) && !nodes.some(n => isAncestor(n, o))) nodes.push(o); });
+      for (const node of nodes) {
+        const toParent = new THREE.Matrix4().copy(node.parent.matrixWorld).invert().multiply(model.matrixWorld);
+        const part = { node, p0: node.position.clone(), q0: node.quaternion.clone() };
+        if (p.rotate) {
+          part.pivot = new THREE.Vector3(...p.rotate.pivot).applyMatrix4(toParent);
+          part.axis = new THREE.Vector3(...p.rotate.axis).transformDirection(toParent);
+          part.angle = THREE.MathUtils.degToRad(p.rotate.stowed);
+        } else {
+          const a = new THREE.Vector3().applyMatrix4(toParent), b = new THREE.Vector3(...p.slide.dir).multiplyScalar(p.slide.stowed).applyMatrix4(toParent);
+          part.offset = b.sub(a);
+        }
+        parts.push(part);
+      }
+    }
+    if (parts.length) { const m = { ...mo, parts, t: 0, goal: 0 }; poseMotion(m); motions.push(m); }  // start stowed, like the start of a match
+  }
+}
+const _q = new THREE.Quaternion(), _v = new THREE.Vector3();
+function poseMotion(m){
+  const k = 1 - ease(m.t);   // 0 = as modelled, 1 = stowed
+  for (const p of m.parts) {
+    if (p.axis) {
+      _q.setFromAxisAngle(p.axis, p.angle * k);
+      p.node.position.copy(p.p0).sub(p.pivot).applyQuaternion(_q).add(p.pivot);
+      p.node.quaternion.copy(_q).multiply(p.q0);
+    } else p.node.position.copy(p.p0).addScaledVector(p.offset, k);
+  }
+}
+function stepMotions(dt){
+  let busy = false;
+  for (const m of motions) {
+    if (m.t === m.goal) continue;
+    m.t = m.goal > m.t ? Math.min(m.goal, m.t + dt / (m.seconds || 1.2)) : Math.max(m.goal, m.t - dt / (m.seconds || 1.2));
+    poseMotion(m); busy = true;
+  }
+  if (busy) { renderer.shadowMap.needsUpdate = true; dirty = true; }
+  return busy;
+}
+function buildMotionUI(){
+  if (!motions.length) return;
+  const box = document.getElementById('motionBtns'); document.getElementById('motion').hidden = false;
+  for (const m of motions) {
+    const b = document.createElement('button'); b.className = 'reset';
+    const label = () => b.textContent = (m.goal ? m.off : m.on);
+    m.label = label;
+    b.addEventListener('click', () => { m.goal = m.goal ? 0 : 1; label(); });
+    label(); box.appendChild(b);
+  }
+  // show them off once: deploy everything shortly after the model appears
+  if (!reduceMotion) setTimeout(() => motions.forEach((m, i) => setTimeout(() => { m.goal = 1; m.label(); }, i * 500)), 900);
+}
 
 /* ---------- explode ---------- */
 const tmpA = new THREE.Vector3(), tmpB = new THREE.Vector3();
@@ -463,6 +535,7 @@ try {
 scene.add(robot);
 indexSubsystems(robot);
 buildList();
+buildMotionUI();
 // ground grid that fades out
 const grid = new THREE.GridHelper(12, 48, 0x2a2a2e, 0x16161a);
 grid.position.y = new THREE.Box3().setFromObject(robot).min.y - 0.001;
@@ -526,6 +599,7 @@ function tick(){
     if (fly.t >= 1) fly = null;
   }
   const moved = controls.update();
+  stepMotions(dt);
   if (moved || fly || dirty) { renderer.render(scene, camera); dirty = false; perf(dt);
     if (params.has('debug')) document.body.dataset.stats = JSON.stringify({ gpu:gpuName, calls:renderer.info.render.calls, tris:renderer.info.render.triangles, tier, pr:renderer.getPixelRatio() }); }
 }

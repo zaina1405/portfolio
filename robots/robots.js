@@ -18,6 +18,13 @@ export const robots = {
     // hero rings are 5° apart (72 frames = 5° steps, one ring has 36); subsystem rings are 10° apart.
     spin: { dir: 'spin/', hero: [72, 36, 72, 72, 72, 72, 72, 72, 72], start: 3,
       subs: { drivetrain: 5, intake: 6, indexer: 6, hopper: 6, shooter: 5, climber: 4 } },
+    // Mechanisms, taken from the Onshape mates. t=1 is the pose in the CAD; `stowed` is the other end of the mate's limits.
+    motions: [
+      { key: 'intake', on: 'Deploy intake', off: 'Stow intake', seconds: 1.1,
+        parts: [{ match: ['6632-26-32200A'], rotate: { axis: [1, 0, 0], pivot: [0.330, -0.292, 0.224], stowed: -130 } }] },
+      { key: 'hopper', on: 'Extend hopper', off: 'Retract hopper', seconds: 1.3,
+        parts: [{ match: ['occurrence of Extending Hopper', 'occurrence of L Extending Hopper'], slide: { dir: [0, 1, 0], stowed: 0.3048 } }] }
+    ],
     intro: 'Team 6632\'s robot for the 2026 REBUILT season. Swerve base, pivoting roller intake, indexer, flywheel shooter and a telescoping climber.',
     story: ['drivetrain', 'intake', 'indexer', 'hopper', 'shooter', 'climber'],
     // `match` = start of the sub-assembly name in the Onshape export
