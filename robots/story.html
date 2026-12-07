@@ -25,7 +25,7 @@
   .hero { height:260vh; position:relative; }
   .hero .pin { position:sticky; top:0; height:100vh; background:var(--bg); overflow:hidden; display:grid; place-items:center; }
   .hero h1 { position:absolute; left:0; right:0; text-align:center; top:50%; transform:translateY(-58%); font-size:clamp(3rem,12.5vw,13rem); color:#141418; z-index:0; white-space:nowrap; }
-  .hero .shot { position:relative; z-index:1; width:min(1700px,100vw,150vh); margin-top:-10vh; will-change:transform,opacity; cursor:grab; touch-action:pan-y; mix-blend-mode:lighten; -webkit-mask-image:linear-gradient(90deg,transparent,#000 10%,#000 90%,transparent); mask-image:linear-gradient(90deg,transparent,#000 10%,#000 90%,transparent); }
+  .hero .shot { position:relative; z-index:1; width:min(1700px,100vw,150vh); margin-top:-10vh; will-change:transform,opacity; cursor:grab; touch-action:pan-y; -webkit-mask-image:linear-gradient(90deg,transparent,#000 10%,#000 90%,transparent); mask-image:linear-gradient(90deg,transparent,#000 10%,#000 90%,transparent); }
   .hero .shot.drag { cursor:grabbing; }
   .hero .hint { position:absolute; left:50%; top:calc(50% + min(330px,26vw)); transform:translateX(-50%); z-index:2; color:var(--dim); transition:opacity .6s; pointer-events:none; }
   .hero .meta { position:absolute; left:var(--pad); right:var(--pad); bottom:32px; display:flex; justify-content:space-between; gap:24px; align-items:end; z-index:2; }
@@ -147,16 +147,21 @@ function turntable(canvas, counts, url, o = {}) {
   const ctx = canvas.getContext('2d'); ctx.imageSmoothingQuality = 'high'; const max = counts.length - 1;
   const t = { rings: counts.map(n => ({ n, frames: Array(n).fill(null) })), ang: o.angle || 0, extra: 0,
     tilt: o.start ?? (max >> 1), vel: 0, need: true, active: !o.lazy, touched: false, dragging: false, shown: null, started: false };
-  const ring = r => { const n = t.rings[r].n; for (let k = 0; k * 12 < n; k++) {
+  t.gen = 0;
+  const ring = r => { const n = t.rings[r].n, gen = t.gen; for (let k = 0; k * 12 < n; k++) {
     const im = new Image(); im.decoding = 'async';
-    im.onload = () => { const w = im.naturalWidth / 4, h = im.naturalHeight / 3;
+    im.onload = () => { if (gen !== t.gen) return; const w = im.naturalWidth / 4, h = im.naturalHeight / 3;
       if (!t.sized) { t.sized = true; canvas.width = w; canvas.height = h; ctx.imageSmoothingQuality = 'high'; t.shown = null; }
       for (let p = 0; p < 12 && k * 12 + p < n; p++) t.rings[r].frames[k * 12 + p] = { im, x: (p % 4) * w, y: (p >> 2) * h, w, h };
       t.need = true; };
     im.src = url(r, k); } };
   // the ring you start on first; the other heights a moment later
   t.load = () => { if (t.started) return; t.started = true; const s0 = Math.round(t.tilt); ring(s0);
-    setTimeout(() => t.rings.forEach((_, r) => { if (r !== s0) ring(r); }), 1200); };
+    const gen = t.gen; setTimeout(() => { if (gen === t.gen) t.rings.forEach((_, r) => { if (r !== s0) ring(r); }); }, 1200); };
+  // free the decoded frames when this turntable is off screen: they are big, and keeping every
+  // robot's frames in memory at once can starve the 3D viewer further down the page
+  t.unload = () => { if (!t.started) return; t.started = false; t.gen++; t.shown = null;
+    t.rings.forEach(rg => rg.frames.fill(null)); };
   // nearest loaded frame to a fractional position in a ring
   const pick = (rg, f) => { const n = rg.n, c = Math.round(f); for (let d = 0; d <= n / 2; d++) { const x = rg.frames[((c - d) % n + n) % n]; if (x) return x; const y = rg.frames[(c + d) % n]; if (y) return y; } return null; };
   t.draw = () => { const rg = t.rings[Math.round(t.tilt)], a = t.ang + t.extra, im = pick(rg, (((a % 1) + 1) % 1) * rg.n);
@@ -187,8 +192,11 @@ function turntable(canvas, counts, url, o = {}) {
 })();
 
 const hint = document.getElementById('hint');
+
 let heroT = null;
 if (spin && spin.hero) heroT = turntable(hero, spin.hero, spinUrl('hero'), { start: spin.start, onGrab: () => { hint.style.opacity = 0; } });
+if (heroT) new IntersectionObserver(es => { const on = es[0].isIntersecting; heroT.active = on;
+  if (on) { heroT.load(); heroT.need = true; } else heroT.unload(); }, { rootMargin:'300px 0px' }).observe(document.querySelector('.hero'));
 else {
   hint.remove();
   const hctx = hero.getContext('2d');
@@ -241,7 +249,7 @@ keys.forEach((k, i) => {
 });
 const figs = [...stage.querySelectorAll('figure')], arts = [...steps.children], links = [...rail.children];
 function activate(i){ figs.forEach((f,j) => f.classList.toggle('on', j === i));
-  subT.forEach((t, j) => { if (!t) return; t.active = j === i; if (j === i) { t.load(); t.need = true; } });
+  subT.forEach((t, j) => { if (!t) return; t.active = j === i; if (j === i) { t.load(); t.need = true; } else if (j !== i + 1) t.unload(); });
   if (subT[i + 1]) setTimeout(() => subT[i + 1] && subT[i + 1].load(), 2500); // warm the next one
   arts.forEach((a,j) => a.classList.toggle('on', j === i)); links.forEach((a,j) => a.classList.toggle('on', j === i)); }
 activate(0);
@@ -253,6 +261,9 @@ function pickStep(){ const h = innerHeight; let i = cur;
   while (i > 0 && arts[i].getBoundingClientRect().top > h * 0.65) i--;
   if (i !== cur) { cur = i; activate(i); } }
 addEventListener('scroll', () => requestAnimationFrame(pickStep), { passive:true });
+new IntersectionObserver(es => { const on = es[0].isIntersecting;
+  subT.forEach((t, j) => { if (!t) return; if (on && j === cur) { t.active = true; t.load(); t.need = true; } else if (!on) { t.active = false; t.unload(); } });
+}, { rootMargin:'300px 0px' }).observe(document.querySelector('.story'));
 
 // hero: robot rises and shrinks a little as you scroll, name fades
 const heroSec = document.querySelector('.hero'), ghost = document.getElementById('ghostName'), meta = document.querySelector('.hero .meta');
