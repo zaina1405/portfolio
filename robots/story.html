@@ -27,6 +27,7 @@
   .hero h1 { position:absolute; left:0; right:0; text-align:center; top:50%; transform:translateY(-58%); font-size:clamp(3rem,12.5vw,13rem); color:#141418; z-index:0; white-space:nowrap; }
   .hero .shot { position:relative; z-index:1; width:min(1700px,100vw,150vh); margin-top:-10vh; will-change:transform,opacity; cursor:grab; touch-action:pan-y; -webkit-mask-image:linear-gradient(90deg,transparent,#000 10%,#000 90%,transparent); mask-image:linear-gradient(90deg,transparent,#000 10%,#000 90%,transparent); }
   .hero .shot.drag { cursor:grabbing; }
+  body.ftc .hero .shot { width:min(1250px,82vw,115vh); margin-top:-6vh; } /* FTC frames are smaller; show them closer to native size */
   .hero .hint { position:absolute; left:50%; top:calc(50% + min(330px,26vw)); transform:translateX(-50%); z-index:2; color:var(--dim); transition:opacity .6s; pointer-events:none; }
   .hero .meta { position:absolute; left:var(--pad); right:var(--pad); bottom:32px; display:flex; justify-content:space-between; gap:24px; align-items:end; z-index:2; }
   .hero .meta p { max-width:460px; margin:10px 0 0; color:var(--text2); line-height:1.55; }
@@ -43,7 +44,7 @@
   .stage figure.on { opacity:1; transform:none; }
   .stage figure { pointer-events:none; }
   .stage figure.on { pointer-events:auto; }
-  .stage figure canvas { width:100%; height:100%; object-fit:contain; padding:14vh 7vw 26vh; mix-blend-mode:lighten; cursor:grab; touch-action:pan-y; transition:transform .45s cubic-bezier(.2,.7,.2,1); }
+  .stage figure canvas { width:auto; height:auto; max-width:calc(100% - 14vw); max-height:calc(100% - 40vh); margin-bottom:12vh; /* never upscaled past the render's own pixels */ mix-blend-mode:lighten; cursor:grab; touch-action:pan-y; transition:transform .45s cubic-bezier(.2,.7,.2,1); }
   .stage figure.zoom canvas { transform:scale(1.7); }
   .stage .zbtn { position:absolute; right:3vw; bottom:17vh; z-index:2; background:none; border:1px solid var(--line); color:var(--text2); padding:8px 12px; cursor:pointer; letter-spacing:.12em; text-transform:uppercase; font-size:.7rem; }
   .stage .zbtn:hover { border-color:var(--text); color:var(--text); }
@@ -125,6 +126,7 @@ import { robots } from './robots.js';
 const id = new URLSearchParams(location.search).get('robot');
 const cfg = robots[id] || robots.frc;
 const robotId = robots[id] ? id : 'frc';
+document.body.classList.add(robotId);
 const dir = cfg.renders || '';
 const reduce = matchMedia('(prefers-reduced-motion: reduce)').matches;
 
@@ -148,30 +150,37 @@ function turntable(canvas, counts, url, o = {}) {
   const t = { rings: counts.map(n => ({ n, frames: Array(n).fill(null) })), ang: o.angle || 0, extra: 0,
     tilt: o.start ?? (max >> 1), vel: 0, need: true, active: !o.lazy, touched: false, dragging: false, shown: null, started: false };
   t.gen = 0;
-  const ring = r => { const n = t.rings[r].n, gen = t.gen; for (let k = 0; k * 12 < n; k++) {
-    const im = new Image(); im.decoding = 'async';
-    im.onload = () => { if (gen !== t.gen) return; const w = im.naturalWidth / 4, h = im.naturalHeight / 3;
-      if (!t.sized) { t.sized = true; canvas.width = w; canvas.height = h; ctx.imageSmoothingQuality = 'high'; t.shown = null; }
-      for (let p = 0; p < 12 && k * 12 + p < n; p++) t.rings[r].frames[k * 12 + p] = { im, x: (p % 4) * w, y: (p >> 2) * h, w, h };
-      t.need = true; };
-    im.src = url(r, k); } };
-  // the ring you start on first; the other heights a moment later
-  t.load = () => { if (t.started) return; t.started = true; const s0 = Math.round(t.tilt); ring(s0);
-    const gen = t.gen; setTimeout(() => { if (gen === t.gen) t.rings.forEach((_, r) => { if (r !== s0) ring(r); }); }, 1200); };
-  // free the decoded frames when this turntable is off screen: they are big, and keeping every
-  // robot's frames in memory at once can starve the 3D viewer further down the page
+  // Only the ring you are on and its neighbours are kept decoded. Holding every height at once is
+  // gigabytes of pixels; the browser then throws frames away and re-decodes them mid-spin (stutter).
+  const ring = r => { const rg = t.rings[r]; if (rg.loading) return; rg.loading = true; const n = rg.n, gen = t.gen; rg.ims = [];
+    for (let k = 0; k * 12 < n; k++) {
+      const im = new Image(); im.decoding = 'async'; rg.ims.push(im);
+      im.onload = () => { if (gen !== t.gen || !rg.loading) return;
+        // decode off the main thread before the frames become drawable
+        im.decode().catch(() => {}).then(() => { if (gen !== t.gen || !rg.loading) return;
+          const w = im.naturalWidth / 4, h = im.naturalHeight / 3;
+          if (!t.sized) { t.sized = true; canvas.width = w; canvas.height = h; ctx.imageSmoothingQuality = 'high'; t.shown = null; }
+          for (let p = 0; p < 12 && k * 12 + p < n; p++) rg.frames[k * 12 + p] = { im, x: (p % 4) * w, y: (p >> 2) * h, w, h };
+          t.need = true; }); };
+      im.src = url(r, k); } };
+  const drop = r => { const rg = t.rings[r]; if (!rg.loading) return; rg.loading = false; rg.frames.fill(null); (rg.ims || []).forEach(im => { im.onload = null; im.src = ''; }); rg.ims = null; };
+  t.near = () => { if (!t.started) return; const c = Math.round(t.tilt);
+    t.rings.forEach((_, r) => { if (Math.abs(r - c) <= 1) ring(r); else if (Math.abs(r - t.tilt) > 1.6) drop(r); }); };
+  t.load = () => { if (t.started) return; t.started = true; ring(Math.round(t.tilt));
+    const gen = t.gen; setTimeout(() => { if (gen === t.gen) t.near(); }, 1200); };
+  // free the decoded frames when this turntable is off screen
   t.unload = () => { if (!t.started) return; t.started = false; t.gen++; t.shown = null;
-    t.rings.forEach(rg => rg.frames.fill(null)); };
+    t.rings.forEach((_, r) => drop(r)); };
   // nearest loaded frame to a fractional position in a ring
-  const pick = (rg, f) => { const n = rg.n, c = Math.round(f); for (let d = 0; d <= n / 2; d++) { const x = rg.frames[((c - d) % n + n) % n]; if (x) return x; const y = rg.frames[(c + d) % n]; if (y) return y; } return null; };
-  t.draw = () => { const rg = t.rings[Math.round(t.tilt)], a = t.ang + t.extra, im = pick(rg, (((a % 1) + 1) % 1) * rg.n);
+  const pick = (rg, f) => { const n = rg.n, c = Math.round(f); for (let d = 0; d <= Math.min(3, n / 2); d++) { const x = rg.frames[((c - d) % n + n) % n]; if (x) return x; const y = rg.frames[(c + d) % n]; if (y) return y; } return null; };
+  t.draw = () => { const rg = t.rings[Math.round(t.tilt)], a = t.ang + t.extra, im = pick(rg, (((a % 1) + 1) % 1) * rg.n) || (t.shown ? null : rg.frames.find(Boolean));
     if (!im || im === t.shown) return; t.shown = im; ctx.clearRect(0, 0, canvas.width, canvas.height); ctx.drawImage(im.im, im.x, im.y, im.w, im.h, 0, 0, canvas.width, canvas.height); };
   let last = null;
   canvas.addEventListener('pointerdown', e => { t.dragging = t.touched = true; last = e; t.vel = 0; canvas.setPointerCapture(e.pointerId); canvas.classList.add('drag'); if (o.onGrab) o.onGrab(); });
   canvas.addEventListener('pointermove', e => { if (!t.dragging) return;
     const dx = e.clientX - last.clientX, dy = e.clientY - last.clientY, d = dx / canvas.clientWidth * 0.9;
     t.ang += d; t.vel = d;
-    if (e.pointerType === 'mouse') t.tilt = Math.min(max, Math.max(0, t.tilt + dy / canvas.clientHeight * Math.max(2.2, max * 1.2)));
+    if (e.pointerType === 'mouse') { const r0 = Math.round(t.tilt); t.tilt = Math.min(max, Math.max(0, t.tilt + dy / canvas.clientHeight * Math.max(2.2, max * 1.2))); if (Math.round(t.tilt) !== r0) t.near(); }
     last = e; t.need = true; });
   const up = () => { t.dragging = false; t.lastUp = performance.now(); canvas.classList.remove('drag'); };
   canvas.addEventListener('pointerup', up); canvas.addEventListener('pointercancel', up);

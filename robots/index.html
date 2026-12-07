@@ -29,7 +29,7 @@
   .title h1 { margin:6px 0 0; font-weight:800; text-transform:uppercase; font-size:clamp(3rem,11vw,9rem); line-height:.86; letter-spacing:-.035em; }
   .title .row { display:flex; gap:22px; flex-wrap:wrap; }
 
-  aside { position:fixed; top:84px; right:28px; width:300px; z-index:5; display:flex; flex-direction:column; gap:14px; }
+  aside { position:fixed; top:84px; right:28px; width:300px; z-index:5; display:flex; flex-direction:column; gap:14px; max-height:calc(100vh - 100px); overflow-y:auto; scrollbar-width:thin; }
   .panel { background:rgba(10,10,12,.72); backdrop-filter:blur(12px); border:1px solid var(--line); padding:16px; }
   .subs { list-style:none; margin:10px 0 0; padding:0; display:flex; flex-direction:column; }
   .subs button { all:unset; box-sizing:border-box; width:100%; display:flex; justify-content:space-between; align-items:center; padding:10px 0; border-top:1px solid var(--line); cursor:pointer; font-weight:500; font-size:.95rem; color:var(--dim); transition:color .2s; }
@@ -61,7 +61,9 @@
     header { padding:16px 20px; }
   }
   body.embed header, body.embed .title { display:none !important; }
-  body.embed aside { top:16px; right:16px; width:260px; }
+  body.embed aside { top:16px; right:16px; width:260px; max-height:calc(100vh - 32px); gap:10px; }
+  body.embed .panel { padding:12px 14px; }
+  body.embed .subs button { padding-top:6px; padding-bottom:6px; }
   body.embed #zoomHint { display:block; }
   #zoomHint { display:none; position:fixed; left:16px; bottom:16px; z-index:5; }
   @media (max-width:760px){ body.embed aside { top:auto; right:0; width:auto; max-height:40vh; } body.embed #zoomHint { display:none; } }
