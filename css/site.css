@@ -212,3 +212,8 @@ section.block { padding:clamp(90px,12vw,160px) 0; border-top:1px solid var(--lin
 .gallery img { width:100%; aspect-ratio:4/3; object-fit:contain; display:block; background:#0c0c0e; }
 .gallery figcaption { padding:12px 14px; }
 @media (max-width:760px){ .gallery { grid-template-columns:1fr; } }
+/* award line on the robot tiles */
+.award { display:flex; flex-wrap:wrap; align-items:center; gap:6px 10px; font-family:'Inter Tight',system-ui,sans-serif; font-weight:700; font-size:1rem; letter-spacing:-.005em; color:var(--text); }
+.award span { display:inline-flex; align-items:center; gap:8px; }
+.award span::before { content:''; width:7px; height:7px; border-radius:50%; background:var(--accent); }
+.tile .cap .award { margin-bottom:4px; text-shadow:0 1px 8px rgba(0,0,0,.7); }

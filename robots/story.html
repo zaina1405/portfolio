@@ -28,7 +28,12 @@
   .hero .shot { position:relative; z-index:1; width:min(1700px,100vw,150vh); margin-top:-10vh; will-change:transform,opacity; cursor:grab; touch-action:pan-y; -webkit-mask-image:linear-gradient(90deg,transparent,#000 10%,#000 90%,transparent); mask-image:linear-gradient(90deg,transparent,#000 10%,#000 90%,transparent); }
   .hero .shot.drag { cursor:grabbing; }
   body.ftc .hero .shot { width:min(1250px,82vw,115vh); margin-top:-6vh; } /* FTC frames are smaller; show them closer to native size */
-  .hero .hint { position:absolute; left:50%; top:calc(50% + min(330px,26vw)); transform:translateX(-50%); z-index:2; color:var(--dim); transition:opacity .6s; pointer-events:none; }
+  .hero .cue-col { display:flex; flex-direction:column; align-items:flex-end; gap:14px; }
+  .hero .hint { color:var(--dim); transition:opacity .6s; pointer-events:none; text-align:right; }
+  .award { display:flex; flex-wrap:wrap; align-items:center; gap:6px 10px; font-family:'Inter Tight',system-ui,sans-serif; font-weight:700; font-size:1rem; letter-spacing:-.005em; color:var(--text); }
+  .award span { display:inline-flex; align-items:center; gap:8px; }
+  .award span::before { content:''; width:7px; height:7px; border-radius:50%; background:var(--accent); }
+  .hero .award { margin-bottom:10px; }
   .hero .meta { position:absolute; left:var(--pad); right:var(--pad); bottom:32px; display:flex; justify-content:space-between; gap:24px; align-items:end; z-index:2; }
   .hero .meta p { max-width:460px; margin:10px 0 0; color:var(--text2); line-height:1.55; }
   .hero .name { font-size:clamp(2.2rem,6vw,4.5rem); }
@@ -50,10 +55,13 @@
   .stage figure.on { pointer-events:auto; }
   .stage figure canvas { width:auto; height:auto; max-width:calc(100% - 14vw); max-height:calc(100% - 40vh); margin-bottom:12vh; /* never upscaled past the render's own pixels */ mix-blend-mode:lighten; cursor:grab; touch-action:pan-y; transition:transform .45s cubic-bezier(.2,.7,.2,1); }
   .stage figure.zoom canvas { transform:scale(1.7); }
-  .stage .zbtn { position:absolute; right:3vw; bottom:17vh; z-index:2; background:none; border:1px solid var(--line); color:var(--text2); padding:8px 12px; cursor:pointer; letter-spacing:.12em; text-transform:uppercase; font-size:.7rem; }
+  /* hint and zoom sit together bottom-right, clear of the subsystem rail on the left */
+  .stage .fbar { position:absolute; left:25%; right:3vw; bottom:17vh; z-index:2; display:flex; justify-content:flex-end; align-items:center; gap:16px; }
+  .stage .fhint { text-align:right; }
+  .stage .zbtn { flex:none; background:none; border:1px solid var(--line); color:var(--text2); padding:8px 12px; cursor:pointer; letter-spacing:.12em; text-transform:uppercase; font-size:.7rem; }
   .stage .zbtn:hover { border-color:var(--text); color:var(--text); }
   .stage figure canvas.drag { cursor:grabbing; }
-  .stage .fhint { position:absolute; left:50%; bottom:17vh; transform:translateX(-50%); color:var(--dim); white-space:nowrap; transition:opacity .6s; pointer-events:none; }
+  .stage .fhint { color:var(--dim); transition:opacity .6s; pointer-events:none; min-width:0; }
   .stage figure img, .stage figure video { width:100%; height:100%; object-fit:contain; padding:8vh 3vw 22vh; }
   .rail { position:absolute; left:var(--pad); bottom:40px; display:flex; flex-direction:column; gap:12px; z-index:2; }
   .rail a { display:flex; align-items:center; gap:10px; color:var(--dim); transition:color .3s; }
@@ -86,6 +94,11 @@
     .steps { padding:0 var(--pad); }
     .step { min-height:70vh; padding:4vh 0 10vh; }
     .hero .meta { flex-direction:column; align-items:flex-start; }
+    .hero .cue-col { align-items:flex-start; }
+    .hero .hint { text-align:left; }
+    .stage figure canvas { max-width:92vw; max-height:calc(100% - 16vh); margin-bottom:10vh; }
+    .stage .fbar { bottom:9vh; left:var(--pad); right:var(--pad); justify-content:space-between; }
+    .stage .fhint { text-align:left; }
   }
   @media (prefers-reduced-motion: reduce) {
     html { scroll-behavior:auto; }
@@ -101,10 +114,9 @@
   <div class="pin">
     <h1 class="display" id="ghostName"></h1>
     <canvas class="shot" id="heroShot" width="1280" height="800" role="img"></canvas>
-    <div class="mono hint" id="hint">← Drag to spin · up/down to tilt →</div>
     <div class="meta">
-      <div><div class="display name" id="name"></div><p id="intro"></p></div>
-      <a class="scroll-cue" href="#stage">Scroll <span aria-hidden="true">↓</span></a>
+      <div><div class="award" id="awards"></div><div class="display name" id="name"></div><p id="intro"></p></div>
+      <div class="cue-col"><div class="mono hint" id="hint"></div><a class="scroll-cue" href="#stage">Scroll <span aria-hidden="true">↓</span></a></div>
     </div>
   </div>
 </section>
@@ -138,6 +150,10 @@ const reduce = matchMedia('(prefers-reduced-motion: reduce)').matches;
 document.title = cfg.name + ' — Zain Ali';
 document.getElementById('ghostName').textContent = cfg.name;
 document.getElementById('name').textContent = cfg.name;
+(cfg.awards || []).forEach(a => { const e = document.createElement('span'); e.textContent = a; document.getElementById('awards').appendChild(e); });
+// tilting only works with a mouse, so touch screens just get told to drag
+const HINT = matchMedia('(pointer: coarse)').matches ? 'Drag to spin' : 'Drag to spin · up/down to tilt';
+document.getElementById('hint').textContent = HINT;
 document.getElementById('intro').textContent = cfg.intro || '';
 const hero = document.getElementById('heroShot');
 hero.setAttribute('aria-label', cfg.name + ', full robot');
@@ -236,7 +252,8 @@ keys.forEach((k, i) => {
   const fig = document.createElement('figure');
   const n3d = spin && spin.subs && spin.subs[k];
   if (n3d) {
-    fig.innerHTML = `<canvas width="960" height="600" role="img"></canvas><div class="mono fhint">← Drag to spin · up/down to tilt →</div><button class="mono zbtn" type="button">+ Zoom</button>`;
+    fig.innerHTML = `<canvas width="960" height="600" role="img"></canvas><div class="fbar"><div class="mono fhint"></div><button class="mono zbtn" type="button">+ Zoom</button></div>`;
+    fig.querySelector('.fhint').textContent = HINT;
     // zoom in on the part; the zoomed view follows the cursor so you can look around
     const zb = fig.querySelector('.zbtn'), cv = fig.querySelector('canvas');
     const setZoom = on => { fig.classList.toggle('zoom', on); zb.textContent = on ? '− Zoom' : '+ Zoom'; if (!on) cv.style.transformOrigin = ''; };
