@@ -23,7 +23,7 @@
 
   /* ---------- hero ---------- */
   .hero { height:260vh; position:relative; }
-  .hero .pin { position:sticky; top:0; height:100vh; overflow:hidden; display:grid; place-items:center; }
+  .hero .pin { position:sticky; top:0; height:100vh; background:var(--bg); overflow:hidden; display:grid; place-items:center; }
   .hero h1 { position:absolute; left:0; right:0; text-align:center; top:50%; transform:translateY(-58%); font-size:clamp(3rem,12.5vw,13rem); color:#141418; z-index:0; white-space:nowrap; }
   .hero .shot { position:relative; z-index:1; width:min(1700px,100vw,150vh); margin-top:-10vh; will-change:transform,opacity; cursor:grab; touch-action:pan-y; mix-blend-mode:lighten; -webkit-mask-image:linear-gradient(90deg,transparent,#000 10%,#000 90%,transparent); mask-image:linear-gradient(90deg,transparent,#000 10%,#000 90%,transparent); }
   .hero .shot.drag { cursor:grabbing; }
