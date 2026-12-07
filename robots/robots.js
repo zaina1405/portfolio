@@ -23,7 +23,14 @@ export const robots = {
       { key: 'intake', on: 'Deploy intake', off: 'Stow intake', seconds: 1.1,
         parts: [{ match: ['6632-26-32200A'], rotate: { axis: [1, 0, 0], pivot: [0.330, -0.292, 0.224], stowed: -130 } }] },
       { key: 'hopper', on: 'Extend hopper', off: 'Retract hopper', seconds: 1.3,
-        parts: [{ match: ['occurrence of Extending Hopper', 'occurrence of L Extending Hopper'], slide: { dir: [0, 1, 0], stowed: 0.3048 } }] }
+        parts: [{ match: ['occurrence of Extending Hopper', 'occurrence of L Extending Hopper'], slide: { dir: [0, 1, 0], stowed: 0.3048 } }] },
+      // the hood has no mate in the CAD; it pivots on the bearings at the back of its side plates and is driven by the racks
+      { key: 'hood', on: 'Raise hood', off: 'Lower hood', seconds: 1.0,
+        parts: [{ match: ['6632-26-22000A'], rotate: { axis: [1, 0, 0], pivot: [0, 0.1015, 0.4125], stowed: -15 } }] },
+      // climber is modelled retracted; t=0 is the top of its 9.5" travel
+      { key: 'climber', on: 'Retract climber', off: 'Extend climber', seconds: 1.4, start: 1, auto: false, within: '6632-26-34000A',
+        parts: [{ match: ['occurrence of Tube 1"x1"x12.13"', 'occurrence of Outside Climb Hook Plate', 'occurrence of Inside Climb Hook Plate',
+          'occurrence of Wall Climb Hook Spacer', 'occurrence of Middle Climb Hook Spacer', 'Thrifty Telescoping Tube Slider'], slide: { dir: [0, 0, 1], stowed: 0.2413 } }] }
     ],
     intro: 'Team 6632\'s robot for the 2026 REBUILT season. Swerve base, pivoting roller intake, indexer, flywheel shooter and a telescoping climber.',
     story: ['drivetrain', 'intake', 'indexer', 'hopper', 'shooter', 'climber'],
@@ -42,19 +49,26 @@ export const robots = {
     name: 'Ornamental',
     team: 'FTC Team 22150 · Northview Robotics',
     season: '2025–2026 · DECODE',
-    model: 'models/ornamental.glb',
+    model: 'models/ornamental-parts.glb',
     upAxis: 'z',
     renders: 'renders/ornamental/',
     hero: 'full.webp',
     spin: { dir: 'spin/', hero: [72, 72, 72, 72, 72, 72, 72, 72, 72, 72, 72], start: 6,
       subs: { drivetrain: 6, intake: 6, spindexer: 6, shooter: 6 } },
+    // from the Onshape mates: spindexer Revolute 1 (Base <> pulley), shooter Revolute 1 (Moving Hood, -15 to 0 deg)
+    motions: [
+      { key: 'spindexer', on: 'Index spindexer', index: 120, seconds: 0.8, within: '00_Spindexer',
+        parts: [{ match: ['Pod', 'occurrence of Base', 'Socket button head screw'], rotate: { axis: [0, 0, 1], pivot: [0, 0.064, 0.058], stowed: 0 } }] },
+      { key: 'hood', on: 'Raise hood', off: 'Lower hood', seconds: 1.0, within: 'Shooter',
+        parts: [{ match: ['Moving Hood'], rotate: { axis: [1, 0, 0], pivot: [0, 0.0856, 0.2614], stowed: -15 } }] }
+    ],
     intro: 'Our rookie FTC robot, designed and built in one semester. Mecanum base, rubber-band ground intake, a colour-sorting spindexer and an adjustable-hood shooter that scores from anywhere on the field.',
     story: ['drivetrain', 'intake', 'spindexer', 'shooter', 'software', 'iteration'],
     // text from the team's engineering portfolio
     subsystems: {
       drivetrain: { label: 'Drivetrain', specs: ['Mecanum', '435 RPM goBILDA', '3D-printed index plates'], blurb: 'Mecanum so we can strafe and turn while lining up the ground intake, and it resists being pushed better than omni. Backing into game pieces vectored them away from the intake, so we printed index plates that steer them back in.' },
       intake:     { label: 'Intake', specs: ['~1200 RPM', 'Rubber-band rollers', 'HTD belts'], blurb: 'A ground intake from day one, geared up from 435 to about 1200 RPM. Rubber bands on printed hubs stretch at speed and grip the ball better than rollers, and a second set of compliant wheels hands it off to the spindexer.' },
-      spindexer:  { label: 'Spindexer', specs: ['6× REV Color Sensor V3', 'PETG noodles', '435 RPM'], blurb: 'Sorts by colour and indexes into the shooter in one mechanism. The thin "noodles" kept breaking and catching in the balls, so we iterated the geometry and reprinted in PETG at higher infill.' },
+      spindexer:  { match: '00_Spindexer', label: 'Spindexer', specs: ['6× REV Color Sensor V3', 'PETG noodles', '435 RPM'], blurb: 'Sorts by colour and indexes into the shooter in one mechanism. The thin "noodles" kept breaking and catching in the balls, so we iterated the geometry and reprinted in PETG at higher infill.' },
       shooter:    { label: 'Shooter', specs: ['6000 RPM flywheel', 'Servo-driven hood', 'Rear backspin roller'], blurb: 'An adjustable hood lets us score from different distances. A rear roller and foil-taped hood cut the backspin that bounced balls out, and swappable back blocks made compression quick to tune.' },
       software:   { label: 'Software & sensors', specs: ['Custom sort algorithm', 'AprilTag pose correction', 'Webcam'], blurb: 'Colour sensors track what is in each pod, and our sort algorithm lines up the Motif pattern on its own so the driver can just drive. A webcam reads the Motif and uses AprilTags to correct odometry drift.' }
     },
