@@ -219,7 +219,7 @@ async function loadRobot(){
   box = new THREE.Box3().setFromObject(wrap);
   const c = box.getCenter(new THREE.Vector3());
   wrap.position.set(-c.x, -box.min.y, -c.z);
-  studioMaterials(wrap);
+  studioMaterials(wrap); finishes(wrap);
   return wrap;
 }
 
@@ -245,6 +245,22 @@ function studioMaterials(root){
         if (hsl.l > 0.35) m.color.offsetHSL(0, 0, -0.12); // CAD colours are pastel next to real paint and fabric
       }
       m.side = THREE.FrontSide; // CAD solids are closed; halves overdraw
+    }
+  });
+}
+
+// per-robot finishes keyed by CAD appearance name (cfg.finishes), so metal reads as metal
+function finishes(root){
+  if (!cfg.finishes) return;
+  const seen = new Set();
+  root.traverse(o => {
+    if (!o.isMesh) return;
+    for (const m of [].concat(o.material)) {
+      if (seen.has(m)) continue; seen.add(m);
+      const f = cfg.finishes.find(f => f.re.test(m.name || '')); if (!f) continue;
+      if (f.color) m.color.set(f.color);
+      for (const k of ['metalness', 'roughness', 'envMapIntensity']) if (f[k] != null) m[k] = f[k];
+      if (f.opacity != null) { m.transparent = true; m.opacity = f.opacity; m.depthWrite = false; o.castShadow = false; }
     }
   });
 }
