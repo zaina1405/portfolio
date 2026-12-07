@@ -15,8 +15,8 @@ export const robots = {
     hero: 'full.webp',
     // Turntables made from real Fusion renders. One ring of frames per camera height, lowest first:
     // spin/<name>/r00-0.webp ... (frames 12 to a sheet). Drag sideways to spin, up/down to tilt between rings.
-    // hero rings are 5° apart (72 frames = 5° steps, one ring has 36); subsystem rings are 10° apart.
-    spin: { dir: 'spin/', hero: [72, 36, 72, 72, 72, 72, 72, 72, 72], start: 3,
+    // hero is a globe: 34 heights from straight below to straight above, 36 frames each; subsystem rings are 10° apart.
+    spin: { dir: 'spin/', hero: Array(34).fill(36), start: 22,
       subs: { drivetrain: 5, intake: 6, indexer: 6, hopper: 6, shooter: 5, climber: 4 } },
     // Mechanisms, taken from the Onshape mates. t=1 is the pose in the CAD; `stowed` is the other end of the mate's limits.
     // Auto-plays once on load in `at` order (seconds): deploy, spin up + raise hood, feed, intake.
@@ -76,7 +76,8 @@ export const robots = {
     upAxis: 'z',
     renders: 'renders/ornamental/',
     hero: 'full.webp',
-    spin: { dir: 'spin/', hero: [72, 72, 72, 72, 72, 72, 72, 72, 72, 72, 72], start: 6,
+    // hero heights 0-50° (no 20°); two rings only got one pass so they have 36 frames
+    spin: { dir: 'spin/', hero: [72, 36, 72, 36, 72, 72, 72, 72, 72, 72], start: 5,
       subs: { drivetrain: 6, intake: 6, spindexer: 6, shooter: 6 } },
     // pivots from the Onshape mates (spindexer Revolute 1, hood Revolute 1, -15 to 0 deg); V2 turned the shooter 180 deg
     motions: [
