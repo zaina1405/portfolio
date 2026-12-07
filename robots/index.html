@@ -304,12 +304,14 @@ function indexSubsystems(root){
   // Performance: a CAD export is hundreds of small meshes = hundreds of draw calls.
   // Merge each subsystem (and the leftovers) into one mesh per material.
   if (cfg.model) {
+    recolor(root.children[0] || root);
     setupMotions(root);
-    const movers = motions.flatMap(m => m.parts.map(p => p.node));
+    const movers = motions.flatMap(m => m.parts.map(p => p.node)).concat(findBlink(root.children[0] || root));
     const still = o => !movers.some(n => isAncestor(n, o));
     for (const f of found) mergeByMaterial(f.obj, still);
     // a mover inside another mover (rollers on the pivoting intake) keeps its own mesh
     for (const n of movers) mergeByMaterial(n, o => !movers.some(m => m !== n && isAncestor(n, m) && (m === o || isAncestor(m, o))));
+    pickBlinkMesh();
     const other = new THREE.Group(); other.name = '__other'; root.add(other); other.updateMatrixWorld(true);
     mergeByMaterial(root, o => still(o) && !found.some(f => isAncestor(f.obj, o)), other);
   }
@@ -372,6 +374,43 @@ function subOf(obj){ for (let o = obj; o; o = o.parent) { const s = subs.find(s 
 // cfg.motions: each moves CAD nodes between "stowed" (t=0) and the pose they were modelled in (t=1).
 // Axes, pivots and travel are in the CAD file's own coordinates (metres, Z up).
 let motions = [];
+// a part list entry matches by name prefix (match) and/or a regular expression on the raw node name (re)
+const hits = (p, o) => (p.match || []).some(m => norm(o.name).startsWith(norm(m))) || (p.re ? p.re.test(o.name) : false);
+// colour overrides (cfg.recolor) and the blinking robot signal light (cfg.blink)
+let blink = null;
+function recolor(model){
+  const cache = new Map();
+  for (const r of cfg.recolor || []) {
+    const nodes = []; model.traverse(o => { if (hits(r, o) && !nodes.some(n => isAncestor(n, o))) nodes.push(o); });
+    for (const n of nodes) n.traverse(o => {
+      if (!o.isMesh) return;
+      const key = o.material.uuid + r.color;
+      if (!cache.has(key)) { const m = o.material.clone(); m.color.set(r.color); if (m.map) m.map = null; cache.set(key, m); }
+      o.material = cache.get(key);
+    });
+  }
+}
+function findBlink(model){
+  if (!cfg.blink) return [];
+  let node = null; model.traverse(o => { if (!node && hits(cfg.blink, o)) node = o; });
+  if (node) blink = { node, color: new THREE.Color(cfg.blink.color), hz: cfg.blink.hz || 1.5, on: null };
+  return node ? [node] : [];
+}
+function pickBlinkMesh(){
+  if (!blink) return;
+  // the lens is the mesh whose colour is closest to the light colour
+  let best = null, bd = 1e9;
+  blink.node.traverse(o => { if (o.isMesh) { const c = o.material.color; const d = (c.r-blink.color.r)**2 + (c.g-blink.color.g)**2 + (c.b-blink.color.b)**2; if (d < bd) { bd = d; best = o; } } });
+  if (!best) { blink = null; return; }
+  best.material = best.material.clone(); blink.mat = best.material;
+}
+function stepBlink(time){
+  if (!blink || !blink.mat) return;
+  const on = reduceMotion ? true : Math.floor(time * blink.hz * 2) % 2 === 0;
+  if (on === blink.on) return;
+  blink.on = on; blink.mat.emissive.copy(on ? blink.color : new THREE.Color(0)); blink.mat.emissiveIntensity = on ? 1.6 : 0;
+  dirty = true;
+}
 function setupMotions(root){
   const model = root.children[0] || root;   // gltf scene = CAD coordinates
   root.updateMatrixWorld(true);
@@ -381,7 +420,7 @@ function setupMotions(root){
       const nodes = [];
       let scope = model; const within = p.within || mo.within;
       if (within) model.traverse(o => { if (scope === model && norm(o.name).startsWith(norm(within))) scope = o; });
-      scope.traverse(o => { if (p.match.some(m => norm(o.name).startsWith(norm(m))) && !nodes.some(n => isAncestor(n, o))) nodes.push(o); });
+      scope.traverse(o => { if (hits(p, o) && !nodes.some(n => isAncestor(n, o))) nodes.push(o); });
       for (const node of nodes) {
         const toParent = new THREE.Matrix4().copy(node.parent.matrixWorld).invert().multiply(model.matrixWorld);
         const part = { node, p0: node.position.clone(), q0: node.quaternion.clone() };
@@ -457,7 +496,9 @@ function buildMotionUI(){
     label(); box.appendChild(b);
   }
   // show them off once: deploy everything shortly after the model appears
-  if (!reduceMotion) setTimeout(() => motions.filter(m => m.auto !== false).forEach((m, i) => setTimeout(() => { m.goal = 1; m.label(); }, i * 500)), 900);
+  // play once in order (cfg stage), like a robot enabling: deploy, spin up, feed
+  if (!reduceMotion) motions.filter(m => m.auto !== false).forEach((m, i) =>
+    setTimeout(() => { if (!m.index) m.goal = m.start ? 0 : 1; m.label(); }, 900 + (m.at ?? i * 0.5) * 1000));   // at: seconds into the sequence
 }
 
 /* ---------- explode ---------- */
@@ -637,7 +678,7 @@ function tick(){
     if (fly.t >= 1) fly = null;
   }
   const moved = controls.update();
-  stepMotions(dt);
+  stepMotions(dt); stepBlink(clock.elapsedTime);
   if (moved || fly || dirty) { renderer.render(scene, camera); dirty = false; perf(dt);
     if (params.has('debug')) document.body.dataset.stats = JSON.stringify({ gpu:gpuName, calls:renderer.info.render.calls, tris:renderer.info.render.triangles, tier, pr:renderer.getPixelRatio() }); }
 }

@@ -19,28 +19,40 @@ export const robots = {
     spin: { dir: 'spin/', hero: [72, 36, 72, 72, 72, 72, 72, 72, 72], start: 3,
       subs: { drivetrain: 5, intake: 6, indexer: 6, hopper: 6, shooter: 5, climber: 4 } },
     // Mechanisms, taken from the Onshape mates. t=1 is the pose in the CAD; `stowed` is the other end of the mate's limits.
+    // Auto-plays once on load in `at` order (seconds): deploy, spin up + raise hood, feed, intake.
     motions: [
-      { key: 'intake', on: 'Deploy intake', off: 'Stow intake', seconds: 1.1,
+      { key: 'intake', on: 'Deploy intake', off: 'Stow intake', seconds: 1.1, at: 0,
         parts: [{ match: ['6632-26-32200A'], rotate: { axis: [1, 0, 0], pivot: [0.330, -0.292, 0.224], stowed: -130 } }] },
-      { key: 'hopper', on: 'Extend hopper', off: 'Retract hopper', seconds: 1.3,
+      // half a second behind the intake so they don't collide
+      { key: 'hopper', on: 'Extend hopper', off: 'Retract hopper', seconds: 1.3, at: 0.5,
         parts: [{ match: ['occurrence of Extending Hopper', 'occurrence of L Extending Hopper'], slide: { dir: [0, 1, 0], stowed: 0.3048 } }] },
       // the hood has no mate in the CAD; it pivots on the bearings at the back of its side plates and is driven by the racks
       // modelled position is the hood at rest; it only tilts up from there (start 1 = as modelled, 0 = raised)
-      { key: 'hood', on: 'Lower hood', off: 'Raise hood', seconds: 1.0, start: 1, auto: false,
+      { key: 'hood', on: 'Lower hood', off: 'Raise hood', seconds: 1.0, start: 1, at: 2.2,
         parts: [{ match: ['6632-26-22000A'], rotate: { axis: [1, 0, 0], pivot: [0, 0.1015, 0.4125], stowed: 15 } }] },
+      // spin: degrees per second at full speed; each part turns about its own centre.
+      // re matches pulleys, gears and sprockets ("24t ...", lowercase t; belts are "100T ...") and hex shafts.
+      // the hood's top rollers are geared to the flywheel: opposite direction, 3:1
+      { key: 'shooter', on: 'Spin up shooter', off: 'Stop shooter', spin: 720, at: 2.2, within: '6632-26-21000A',
+        parts: [{ match: ['occurrence of 4" Solid Urethane Wheel', 'occurrence of Shooter Flywheel'], re: /^occurrence_of_(\d+t_|12"_ThunderHex)/, rotate: { axis: 'auto' } },
+                { within: '6632-26-22000A', match: ['occurrence of 2" Solid Urethane Wheel'], rotate: { axis: 'auto', rate: -3 } }] },
+      { key: 'indexer', on: 'Run indexer', off: 'Stop indexer', spin: 600, at: 3.4,
+        parts: [{ within: '6632-26-31000A', match: ['Tube Roller System', 'occurrence of 2" Vectored Intake Wheel', 'occurrence of 2" Compliant Wheel', 'occurrence of 3D-Print Adapter'],
+                  re: /^occurrence_of_(\d+t_|12"_ThunderHex|12"_Rounded_Hex)/, rotate: { axis: 'auto' } },
+                { within: '6632-26-21000A', match: ['Tube Roller System', 'occurrence of 2.25" Compliant Wheel'], rotate: { axis: 'auto' } }] },
+      { key: 'rollers', on: 'Run intake', off: 'Stop intake', spin: 900, at: 4.4,
+        parts: [{ within: '6632-26-32200A', match: ['Tube Roller System', 'occurrence of 12" Hex Adapter'], re: /^occurrence_of_\d+t_/, rotate: { axis: 'auto' } }] },
       // climber is modelled retracted; t=0 is the top of its 9.5" travel
       { key: 'climber', on: 'Retract climber', off: 'Extend climber', seconds: 1.4, start: 1, auto: false, within: '6632-26-34000A',
         parts: [{ match: ['occurrence of Tube 1"x1"x12.13"', 'occurrence of Outside Climb Hook Plate', 'occurrence of Inside Climb Hook Plate',
-          'occurrence of Wall Climb Hook Spacer', 'occurrence of Middle Climb Hook Spacer', 'Thrifty Telescoping Tube Slider'], slide: { dir: [0, 0, 1], stowed: 0.2413 } }] },
-      // spin: degrees per second at full speed; each roller turns about its own centre
-      { key: 'rollers', on: 'Run intake', off: 'Stop intake', spin: 900,
-        parts: [{ within: '6632-26-32200A', match: ['Tube Roller System'], rotate: { axis: [1, 0, 0] } },
-                { within: '6632-26-31000A', match: ['occurrence of 2" Vectored Intake Wheel', 'occurrence of 2" Compliant Wheel'], rotate: { axis: 'auto' } }] },
-      // the hood's top rollers are geared to the flywheel: opposite direction, 3:1
-      { key: 'shooter', on: 'Spin up shooter', off: 'Stop shooter', spin: 720, within: '6632-26-20000',
-        parts: [{ match: ['occurrence of 4" Solid Urethane Wheel', 'occurrence of Shooter Flywheel', 'occurrence of 2.25" Compliant Wheel'], rotate: { axis: 'auto' } },
-                { match: ['occurrence of 2" Solid Urethane Wheel'], rotate: { axis: 'auto', rate: -3 } }] }
+          'occurrence of Wall Climb Hook Spacer', 'occurrence of Middle Climb Hook Spacer', 'Thrifty Telescoping Tube Slider'], slide: { dir: [0, 0, 1], stowed: 0.2413 } }] }
     ],
+    recolor: [
+      { match: ['occurrence of Rack'], color: '#151517' },
+      { match: ['occurrence of Camera Cover', 'occurrence of Backwards Camera Cover', 'occurrence of Camera Mount'], color: '#e8e8ea' }
+    ],
+    // robot signal light blinks like an enabled robot
+    blink: { match: ['occurrence of Robot Signal Light'], color: '#ff7a1a', hz: 1.5 },
     intro: 'Team 6632\'s robot for the 2026 REBUILT season. Swerve base, pivoting roller intake, indexer, flywheel shooter and a telescoping climber.',
     story: ['drivetrain', 'intake', 'indexer', 'hopper', 'shooter', 'climber'],
     // `match` = start of the sub-assembly name in the Onshape export
@@ -66,13 +78,13 @@ export const robots = {
       subs: { drivetrain: 6, intake: 6, spindexer: 6, shooter: 6 } },
     // pivots from the Onshape mates (spindexer Revolute 1, hood Revolute 1, -15 to 0 deg); V2 turned the shooter 180 deg
     motions: [
-      { key: 'spindexer', on: 'Index spindexer', index: 120, seconds: 0.8, within: '00_Spindexer',
+      { key: 'spindexer', on: 'Index spindexer', index: 120, seconds: 0.8, at: 1.2, within: '00_Spindexer',
         parts: [{ match: ['Rotor'], rotate: { axis: [0, 0, 1], pivot: [0, 0.064, 0.058], stowed: 0 } }] },
-      { key: 'hood', on: 'Lower hood', off: 'Raise hood', seconds: 1.0, within: 'Shooter', start: 1, auto: false,
+      { key: 'hood', on: 'Lower hood', off: 'Raise hood', seconds: 1.0, within: 'Shooter', start: 1, at: 0,
         parts: [{ match: ['Moving Hood'], rotate: { axis: [-1, 0, 0], pivot: [0, -0.0856, 0.2614], stowed: 15 } }] },
-      { key: 'rollers', on: 'Run intake', off: 'Stop intake', spin: 900, within: 'Intake Assembly',
+      { key: 'rollers', on: 'Run intake', off: 'Stop intake', spin: 900, at: 2.2, within: 'Intake Assembly',
         parts: [{ match: ['Intake Spin'], rotate: { axis: [1, 0, 0] } }] },
-      { key: 'shooter', on: 'Spin up shooter', off: 'Stop shooter', spin: 720, within: 'Shooter',
+      { key: 'shooter', on: 'Spin up shooter', off: 'Stop shooter', spin: 720, at: 0, within: 'Shooter',
         parts: [{ match: ['Shooter Spin Flywheel'], rotate: { axis: [1, 0, 0] } },
                 { match: ['Shooter Spin Roller'], rotate: { axis: [1, 0, 0], rate: -3 } }] }
     ],
