@@ -21,20 +21,22 @@ export const robots = {
     // Mechanisms, taken from the Onshape mates. t=1 is the pose in the CAD; `stowed` is the other end of the mate's limits.
     // Auto-plays once on load in `at` order (seconds): deploy, spin up + raise hood, feed, intake.
     motions: [
-      { key: 'intake', on: 'Deploy intake', off: 'Stow intake', seconds: 1.1, at: 0,
+      { key: 'intake', on: 'Deploy intake', off: 'Stow intake', seconds: 1.1, at: 0.35,
         parts: [{ match: ['6632-26-32200A'], rotate: { axis: [1, 0, 0], pivot: [0.330, -0.292, 0.224], stowed: -130 } }] },
-      // half a second behind the intake so they don't collide
-      { key: 'hopper', on: 'Extend hopper', off: 'Retract hopper', seconds: 1.3, at: 0.5,
+      // the hopper goes out just ahead of the intake so they don't clip
+      { key: 'hopper', on: 'Extend hopper', off: 'Retract hopper', seconds: 1.3, at: 0,
         parts: [{ match: ['occurrence of Extending Hopper', 'occurrence of L Extending Hopper'], slide: { dir: [0, 1, 0], stowed: 0.3048 } }] },
       // the hood has no mate in the CAD; it pivots on the bearings at the back of its side plates and is driven by the racks
       // modelled position is the hood at rest; it only tilts up from there (start 1 = as modelled, 0 = raised)
       { key: 'hood', on: 'Lower hood', off: 'Raise hood', seconds: 1.0, start: 1, at: 2.2,
-        parts: [{ match: ['6632-26-22000A'], rotate: { axis: [1, 0, 0], pivot: [0, 0.1015, 0.4125], stowed: 15 } }] },
+        parts: [{ match: ['6632-26-22000A'], rotate: { axis: [1, 0, 0], pivot: [0, 0.1015, 0.4125], stowed: 15 } },
+                // the rack pinions and their shaft turn as the hood moves (10t, 20 DP: ~470 deg over the 15 deg of travel)
+                { within: '6632-26-21000A', match: ['occurrence of Spur gear (10 teeth)', 'occurrence of 12" ThunderHex (1575 in)'], rotate: { axis: 'auto', stowed: -470 } }] },
       // spin: degrees per second at full speed; each part turns about its own centre.
       // re matches pulleys, gears and sprockets ("24t ...", lowercase t; belts are "100T ...") and hex shafts.
       // the hood's top rollers are geared to the flywheel: opposite direction, 3:1
       { key: 'shooter', on: 'Spin up shooter', off: 'Stop shooter', spin: 720, at: 2.2, within: '6632-26-21000A',
-        parts: [{ match: ['occurrence of 4" Solid Urethane Wheel', 'occurrence of Shooter Flywheel'], re: /^occurrence_of_(\d+t_|12"_ThunderHex)/, rotate: { axis: 'auto' } },
+        parts: [{ match: ['occurrence of 4" Solid Urethane Wheel', 'occurrence of Shooter Flywheel'], re: /^occurrence_of_(\d+t_|12"_ThunderHex_\((?!1575))/, rotate: { axis: 'auto' } },
                 { within: '6632-26-22000A', match: ['occurrence of 2" Solid Urethane Wheel'], rotate: { axis: 'auto', rate: -3 } }] },
       { key: 'indexer', on: 'Run indexer', off: 'Stop indexer', spin: 600, at: 3.4,
         parts: [{ within: '6632-26-31000A', match: ['Tube Roller System', 'occurrence of 2" Vectored Intake Wheel', 'occurrence of 2" Compliant Wheel', 'occurrence of 3D-Print Adapter'],
@@ -81,13 +83,15 @@ export const robots = {
       { key: 'spindexer', on: 'Index spindexer', index: 120, seconds: 0.8, at: 1.2, within: '00_Spindexer',
         parts: [{ match: ['Rotor'], rotate: { axis: [0, 0, -1], pivot: [0, 0.064, 0.058], stowed: 0 } }] },   // counter-clockwise from above
       { key: 'hood', on: 'Lower hood', off: 'Raise hood', seconds: 1.0, within: 'Shooter', start: 1, at: 0,
-        parts: [{ match: ['Moving Hood'], rotate: { axis: [-1, 0, 0], pivot: [0, -0.0856, 0.2614], stowed: -15 } }] },
+        parts: [{ match: ['Moving Hood'], rotate: { axis: [-1, 0, 0], pivot: [0, -0.0856, 0.2614], stowed: -15 } },
+                // servo gears driving the 319t hood sector: 319/34 x 15 deg, turning the other way
+                { match: ['Spin Spur gear (34'], rotate: { axis: 'auto', stowed: -141 } }] },
       { key: 'rollers', on: 'Run intake', off: 'Stop intake', spin: 900, at: 2.2, within: 'Intake Assembly',
         parts: [{ match: ['Intake Spin', 'Spin 24t'], rotate: { axis: [1, 0, 0] } }] },
       { key: 'shooter', on: 'Spin up shooter', off: 'Stop shooter', spin: 720, at: 0, within: 'Shooter',
         parts: [{ match: ['Shooter Spin Flywheel'], rotate: { axis: [1, 0, 0] } },
                 { match: ['Shooter Spin Roller'], rotate: { axis: [1, 0, 0], rate: -3 } },
-                { match: ['Spin 30t', 'Spin 45t', 'Spin 15t', 'Spin 32Tooth', 'Spin Spur gear (34'], rotate: { axis: 'auto' } }] },
+                { match: ['Spin 30t', 'Spin 45t', 'Spin 15t', 'Spin 32Tooth'], rotate: { axis: 'auto' } }] },
       { key: 'drive', on: 'Drive', off: 'Stop driving', spin: 360, at: 3.2, within: 'Drivetrain Assembly',
         parts: [{ match: ['Spin Mecanum', 'Spin 16t', 'Spin 24t', 'Spin Shaft Hub'], rotate: { axis: 'auto' } }] }
     ],
