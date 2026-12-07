@@ -25,7 +25,7 @@
   .hero { height:260vh; position:relative; }
   .hero .pin { position:sticky; top:0; height:100vh; overflow:hidden; display:grid; place-items:center; }
   .hero h1 { position:absolute; left:0; right:0; text-align:center; top:50%; transform:translateY(-58%); font-size:clamp(3rem,12.5vw,13rem); color:#141418; z-index:0; white-space:nowrap; }
-  .hero .shot { position:relative; z-index:1; width:min(1150px,84vw); margin-top:-12vh; will-change:transform,opacity; cursor:grab; touch-action:pan-y; mix-blend-mode:lighten; -webkit-mask-image:linear-gradient(90deg,transparent,#000 10%,#000 90%,transparent); mask-image:linear-gradient(90deg,transparent,#000 10%,#000 90%,transparent); }
+  .hero .shot { position:relative; z-index:1; width:min(1700px,100vw,150vh); margin-top:-10vh; will-change:transform,opacity; cursor:grab; touch-action:pan-y; mix-blend-mode:lighten; -webkit-mask-image:linear-gradient(90deg,transparent,#000 10%,#000 90%,transparent); mask-image:linear-gradient(90deg,transparent,#000 10%,#000 90%,transparent); }
   .hero .shot.drag { cursor:grabbing; }
   .hero .hint { position:absolute; left:50%; top:calc(50% + min(330px,26vw)); transform:translateX(-50%); z-index:2; color:var(--dim); transition:opacity .6s; pointer-events:none; }
   .hero .meta { position:absolute; left:var(--pad); right:var(--pad); bottom:32px; display:flex; justify-content:space-between; gap:24px; align-items:end; z-index:2; }
@@ -52,7 +52,7 @@
   .rail a i { width:14px; height:1px; background:currentColor; transition:width .3s; }
   .rail a.on { color:var(--text); } .rail a.on i { width:32px; background:var(--accent); }
   .steps { padding:0 var(--pad) 0 0; }
-  .step { min-height:100vh; display:flex; flex-direction:column; justify-content:center; padding:10vh 0; opacity:.25; transition:opacity .6s; }
+  .step { min-height:130vh; display:flex; flex-direction:column; justify-content:center; padding:10vh 0; opacity:.25; transition:opacity .6s; }
   .step.on { opacity:1; }
   .step h2 { font-size:clamp(2.6rem,6vw,5.5rem); margin:14px 0 22px; }
   .step p { color:var(--text2); line-height:1.6; font-size:1.05rem; max-width:460px; margin:0; }
@@ -238,9 +238,14 @@ function activate(i){ figs.forEach((f,j) => f.classList.toggle('on', j === i));
   if (subT[i + 1]) setTimeout(() => subT[i + 1] && subT[i + 1].load(), 2500); // warm the next one
   arts.forEach((a,j) => a.classList.toggle('on', j === i)); links.forEach((a,j) => a.classList.toggle('on', j === i)); }
 activate(0);
-// the step whose middle is closest to the viewport centre wins
-const io = new IntersectionObserver(es => { es.forEach(e => { if (e.isIntersecting) activate(arts.indexOf(e.target)); }); }, { rootMargin:'-45% 0px -45% 0px' });
-arts.forEach(a => io.observe(a));
+// pick the step from scroll position, with some slack, so a small nudge past a boundary doesn't flip the picture:
+// moving on needs the next step's top above 35% of the screen, going back needs this step's top below 65%
+let cur = 0;
+function pickStep(){ const h = innerHeight; let i = cur;
+  while (arts[i + 1] && arts[i + 1].getBoundingClientRect().top < h * 0.35) i++;
+  while (i > 0 && arts[i].getBoundingClientRect().top > h * 0.65) i--;
+  if (i !== cur) { cur = i; activate(i); } }
+addEventListener('scroll', () => requestAnimationFrame(pickStep), { passive:true });
 
 // hero: robot rises and shrinks a little as you scroll, name fades
 const heroSec = document.querySelector('.hero'), ghost = document.getElementById('ghostName'), meta = document.querySelector('.hero .meta');
