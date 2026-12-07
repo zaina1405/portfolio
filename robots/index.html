@@ -301,7 +301,8 @@ function indexSubsystems(root){
     const movers = motions.flatMap(m => m.parts.map(p => p.node));
     const still = o => !movers.some(n => isAncestor(n, o));
     for (const f of found) mergeByMaterial(f.obj, still);
-    for (const n of movers) mergeByMaterial(n, () => true);
+    // a mover inside another mover (rollers on the pivoting intake) keeps its own mesh
+    for (const n of movers) mergeByMaterial(n, o => !movers.some(m => m !== n && isAncestor(n, m) && (m === o || isAncestor(m, o))));
     const other = new THREE.Group(); other.name = '__other'; root.add(other); other.updateMatrixWorld(true);
     mergeByMaterial(root, o => still(o) && !found.some(f => isAncestor(f.obj, o)), other);
   }
@@ -378,9 +379,12 @@ function setupMotions(root){
         const toParent = new THREE.Matrix4().copy(node.parent.matrixWorld).invert().multiply(model.matrixWorld);
         const part = { node, p0: node.position.clone(), q0: node.quaternion.clone() };
         if (p.rotate) {
-          part.pivot = new THREE.Vector3(...p.rotate.pivot).applyMatrix4(toParent);
+          // no pivot given: turn about the part's own centre (rollers, wheels)
+          part.pivot = p.rotate.pivot ? new THREE.Vector3(...p.rotate.pivot).applyMatrix4(toParent)
+            : node.parent.worldToLocal(new THREE.Box3().setFromObject(node).getCenter(new THREE.Vector3()));
+          part.rate = p.rotate.rate ?? 1;
           part.axis = new THREE.Vector3(...p.rotate.axis).transformDirection(toParent);
-          part.angle = THREE.MathUtils.degToRad(p.rotate.stowed);
+          part.angle = THREE.MathUtils.degToRad(p.rotate.stowed || 0);
         } else {
           const a = new THREE.Vector3().applyMatrix4(toParent), b = new THREE.Vector3(...p.slide.dir).multiplyScalar(p.slide.stowed).applyMatrix4(toParent);
           part.offset = b.sub(a);
@@ -388,6 +392,7 @@ function setupMotions(root){
         parts.push(part);
       }
     }
+    if (parts.length && mo.spin) { motions.push({ ...mo, parts, t: 0, goal: 0, w: 0, ang: 0 }); continue; }
     if (parts.length && mo.index) { const m = { ...mo, parts, t: 1, from: 0, to: 0 }; motions.push(m); continue; }
     if (parts.length) { const t = mo.start ?? 0; const m = { ...mo, parts, t, goal: t }; poseMotion(m); motions.push(m); }  // intake/hopper start stowed, like the start of a match
   }
@@ -398,7 +403,7 @@ function poseMotion(m){
   for (const p of m.parts) {
     if (p.axis) {
       // indexing mechanisms (spindexer) turn by a fixed step per click instead of toggling
-      _q.setFromAxisAngle(p.axis, m.index ? THREE.MathUtils.degToRad(m.from + (m.to - m.from) * ease(m.t)) : p.angle * k);
+      _q.setFromAxisAngle(p.axis, m.spin ? THREE.MathUtils.degToRad(m.ang * p.rate) : m.index ? THREE.MathUtils.degToRad(m.from + (m.to - m.from) * ease(m.t)) : p.angle * k);
       p.node.position.copy(p.p0).sub(p.pivot).applyQuaternion(_q).add(p.pivot);
       p.node.quaternion.copy(_q).multiply(p.q0);
     } else p.node.position.copy(p.p0).addScaledVector(p.offset, k);
@@ -407,6 +412,11 @@ function poseMotion(m){
 function stepMotions(dt){
   let busy = false;
   for (const m of motions) {
+    if (m.spin) {   // continuous: spin up/down smoothly, keep spinning while on
+      if (!m.goal && !m.w) continue;
+      m.w += (m.goal - m.w) * Math.min(1, dt * 2.5); if (!m.goal && m.w < 0.01) m.w = 0;
+      m.ang = (m.ang + m.spin * m.w * dt) % 36000; poseMotion(m); busy = true; continue;
+    }
     if (m.index) { if (m.t < 1) { m.t = Math.min(1, m.t + dt / (m.seconds || 0.8)); poseMotion(m); busy = true; } continue; }
     if (m.t === m.goal) continue;
     m.t = m.goal > m.t ? Math.min(m.goal, m.t + dt / (m.seconds || 1.2)) : Math.max(m.goal, m.t - dt / (m.seconds || 1.2));
