@@ -71,7 +71,7 @@ export const robots = {
   },
   ftc: {
     name: 'Ornamental',
-    awards: ['Humber Finalist', 'Design Award'],
+    awards: ['Design Award'],
     team: 'FTC Team 22150 · Northview Robotics',
     season: '2025–2026 · DECODE',
     model: 'models/ornamental.glb',   // exported from the Fusion assembly (V2: flipped shooter, number plates)
