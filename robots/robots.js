@@ -25,15 +25,21 @@ export const robots = {
       { key: 'hopper', on: 'Extend hopper', off: 'Retract hopper', seconds: 1.3,
         parts: [{ match: ['occurrence of Extending Hopper', 'occurrence of L Extending Hopper'], slide: { dir: [0, 1, 0], stowed: 0.3048 } }] },
       // the hood has no mate in the CAD; it pivots on the bearings at the back of its side plates and is driven by the racks
-      { key: 'hood', on: 'Raise hood', off: 'Lower hood', seconds: 1.0,
-        parts: [{ match: ['6632-26-22000A'], rotate: { axis: [1, 0, 0], pivot: [0, 0.1015, 0.4125], stowed: -15 } }] },
+      // modelled position is the hood at rest; it only tilts up from there (start 1 = as modelled, 0 = raised)
+      { key: 'hood', on: 'Lower hood', off: 'Raise hood', seconds: 1.0, start: 1, auto: false,
+        parts: [{ match: ['6632-26-22000A'], rotate: { axis: [1, 0, 0], pivot: [0, 0.1015, 0.4125], stowed: 15 } }] },
       // climber is modelled retracted; t=0 is the top of its 9.5" travel
       { key: 'climber', on: 'Retract climber', off: 'Extend climber', seconds: 1.4, start: 1, auto: false, within: '6632-26-34000A',
         parts: [{ match: ['occurrence of Tube 1"x1"x12.13"', 'occurrence of Outside Climb Hook Plate', 'occurrence of Inside Climb Hook Plate',
           'occurrence of Wall Climb Hook Spacer', 'occurrence of Middle Climb Hook Spacer', 'Thrifty Telescoping Tube Slider'], slide: { dir: [0, 0, 1], stowed: 0.2413 } }] },
       // spin: degrees per second at full speed; each roller turns about its own centre
-      { key: 'rollers', on: 'Run intake', off: 'Stop intake', spin: 900, within: '6632-26-32200A',
-        parts: [{ match: ['Tube Roller System'], rotate: { axis: [1, 0, 0] } }] }
+      { key: 'rollers', on: 'Run intake', off: 'Stop intake', spin: 900,
+        parts: [{ within: '6632-26-32200A', match: ['Tube Roller System'], rotate: { axis: [1, 0, 0] } },
+                { within: '6632-26-31000A', match: ['occurrence of 2" Vectored Intake Wheel', 'occurrence of 2" Compliant Wheel'], rotate: { axis: 'auto' } }] },
+      // the hood's top rollers are geared to the flywheel: opposite direction, 3:1
+      { key: 'shooter', on: 'Spin up shooter', off: 'Stop shooter', spin: 720, within: '6632-26-20000',
+        parts: [{ match: ['occurrence of 4" Solid Urethane Wheel', 'occurrence of Shooter Flywheel', 'occurrence of 2.25" Compliant Wheel'], rotate: { axis: 'auto' } },
+                { match: ['occurrence of 2" Solid Urethane Wheel'], rotate: { axis: 'auto', rate: -3 } }] }
     ],
     intro: 'Team 6632\'s robot for the 2026 REBUILT season. Swerve base, pivoting roller intake, indexer, flywheel shooter and a telescoping climber.',
     story: ['drivetrain', 'intake', 'indexer', 'hopper', 'shooter', 'climber'],
@@ -62,10 +68,13 @@ export const robots = {
     motions: [
       { key: 'spindexer', on: 'Index spindexer', index: 120, seconds: 0.8, within: '00_Spindexer',
         parts: [{ match: ['Rotor'], rotate: { axis: [0, 0, 1], pivot: [0, 0.064, 0.058], stowed: 0 } }] },
-      { key: 'hood', on: 'Raise hood', off: 'Lower hood', seconds: 1.0, within: 'Shooter',
-        parts: [{ match: ['Moving Hood'], rotate: { axis: [-1, 0, 0], pivot: [0, -0.0856, 0.2614], stowed: -15 } }] },
+      { key: 'hood', on: 'Lower hood', off: 'Raise hood', seconds: 1.0, within: 'Shooter', start: 1, auto: false,
+        parts: [{ match: ['Moving Hood'], rotate: { axis: [-1, 0, 0], pivot: [0, -0.0856, 0.2614], stowed: 15 } }] },
       { key: 'rollers', on: 'Run intake', off: 'Stop intake', spin: 900, within: 'Intake Assembly',
-        parts: [{ match: ['Intake Spin'], rotate: { axis: [1, 0, 0] } }] }
+        parts: [{ match: ['Intake Spin'], rotate: { axis: [1, 0, 0] } }] },
+      { key: 'shooter', on: 'Spin up shooter', off: 'Stop shooter', spin: 720, within: 'Shooter',
+        parts: [{ match: ['Shooter Spin Flywheel'], rotate: { axis: [1, 0, 0] } },
+                { match: ['Shooter Spin Roller'], rotate: { axis: [1, 0, 0], rate: -3 } }] }
     ],
     intro: 'Our rookie FTC robot, designed and built in one semester. Mecanum base, rubber-band ground intake, a colour-sorting spindexer and an adjustable-hood shooter that scores from anywhere on the field.',
     story: ['drivetrain', 'intake', 'spindexer', 'shooter', 'software', 'iteration'],

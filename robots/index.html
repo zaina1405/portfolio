@@ -49,6 +49,10 @@
   #loader.done { opacity:0; pointer-events:none; }
   #loader .bar { width:200px; height:1px; background:var(--line); margin-top:14px; position:relative; overflow:hidden; }
   #loader .bar i { position:absolute; inset:0; width:0; background:var(--accent); transition:width .2s; }
+  /* mechanisms live on the left so the right-hand panel never has to scroll on short screens */
+  #motion { position:fixed; top:84px; left:28px; width:200px; z-index:5; }
+  #motion[hidden] { display:none; }
+  #motionBtns { display:flex; flex-direction:column; gap:8px; }
   .hint { line-height:1.8; font-size:.64rem; padding:0 2px; }
   .placeholder-note { color:var(--accent); }
 
@@ -58,16 +62,19 @@
     .title { bottom:auto; top:64px; left:20px; }
     .title h1 { font-size:clamp(2.4rem,14vw,4rem); }
     .hint { display:none; }
+    #motion { top:auto; bottom:46vh; left:0; right:0; width:auto; padding:10px 14px; border-left:none; border-right:none; }
+    #motionBtns { flex-direction:row; flex-wrap:wrap; }
     header { padding:16px 20px; }
   }
   body.embed header, body.embed .title { display:none !important; }
   body.embed aside { top:16px; right:16px; width:260px; max-height:calc(100vh - 32px); gap:10px; }
   body.embed .panel { padding:12px 14px; }
+  body.embed #motion { top:16px; left:16px; width:180px; }
   body.embed .subs button { padding-top:6px; padding-bottom:6px; }
   body.embed #zoomHint { display:block; }
   #zoomHint { display:none; position:fixed; left:16px; bottom:16px; z-index:5; }
-  @media (max-width:760px){ body.embed aside { top:auto; right:0; width:auto; max-height:40vh; } body.embed #zoomHint { display:none; } }
-  body.clean header, body.clean aside, body.clean .title, body.clean #loader { display:none !important; }
+  @media (max-width:760px){ body.embed aside { top:auto; right:0; width:auto; max-height:40vh; } body.embed #motion { top:auto; bottom:40vh; left:0; width:auto; } body.embed #zoomHint { display:none; } }
+  body.clean header, body.clean aside, body.clean #motion, body.clean .title, body.clean #loader { display:none !important; }
 </style>
 <script type="importmap">
 { "imports": {
@@ -94,6 +101,10 @@
   <h1 id="name"></h1>
 </div>
 
+<div class="panel slider" id="motion" hidden>
+  <div class="mono">Mechanisms</div>
+  <div id="motionBtns"></div>
+</div>
 <aside>
   <div class="panel">
     <div class="mono">Subsystems</div>
@@ -108,10 +119,6 @@
     <label class="mono" for="explode">Explode view</label>
     <input id="explode" type="range" min="0" max="1" step="0.01" value="0">
     <button class="reset" id="reset">Show full robot</button>
-  </div>
-  <div class="panel slider" id="motion" hidden>
-    <div class="mono">Mechanisms</div>
-    <div id="motionBtns" style="display:flex;flex-wrap:wrap;gap:8px"></div>
   </div>
   <div class="hint mono">Drag to rotate · Scroll to zoom<br>Click a part to isolate<br><span id="phNote"></span></div>
   <div class="panel mono" id="swHint" hidden style="color:var(--accent);line-height:1.7">Your browser is drawing 3D without the graphics card, so this will be slow. Turn on hardware acceleration in your browser settings, then reload.</div>
@@ -372,8 +379,8 @@ function setupMotions(root){
     const parts = [];
     for (const p of mo.parts) {
       const nodes = [];
-      let scope = model;
-      if (mo.within) model.traverse(o => { if (scope === model && norm(o.name).startsWith(norm(mo.within))) scope = o; });
+      let scope = model; const within = p.within || mo.within;
+      if (within) model.traverse(o => { if (scope === model && norm(o.name).startsWith(norm(within))) scope = o; });
       scope.traverse(o => { if (p.match.some(m => norm(o.name).startsWith(norm(m))) && !nodes.some(n => isAncestor(n, o))) nodes.push(o); });
       for (const node of nodes) {
         const toParent = new THREE.Matrix4().copy(node.parent.matrixWorld).invert().multiply(model.matrixWorld);
@@ -381,9 +388,10 @@ function setupMotions(root){
         if (p.rotate) {
           // no pivot given: turn about the part's own centre (rollers, wheels)
           part.pivot = p.rotate.pivot ? new THREE.Vector3(...p.rotate.pivot).applyMatrix4(toParent)
-            : node.parent.worldToLocal(new THREE.Box3().setFromObject(node).getCenter(new THREE.Vector3()));
+            // (not worldToLocal: that refreshes the parent's matrix, which may already be posed by another motion)
+            : new THREE.Box3().setFromObject(node).getCenter(new THREE.Vector3()).applyMatrix4(new THREE.Matrix4().copy(node.parent.matrixWorld).invert());
           part.rate = p.rotate.rate ?? 1;
-          part.axis = new THREE.Vector3(...p.rotate.axis).transformDirection(toParent);
+          part.axis = new THREE.Vector3(...(p.rotate.axis === 'auto' ? spinAxis(node, model) : p.rotate.axis)).transformDirection(toParent);
           part.angle = THREE.MathUtils.degToRad(p.rotate.stowed || 0);
         } else {
           const a = new THREE.Vector3().applyMatrix4(toParent), b = new THREE.Vector3(...p.slide.dir).multiplyScalar(p.slide.stowed).applyMatrix4(toParent);
@@ -396,6 +404,12 @@ function setupMotions(root){
     if (parts.length && mo.index) { const m = { ...mo, parts, t: 1, from: 0, to: 0 }; motions.push(m); continue; }
     if (parts.length) { const t = mo.start ?? 0; const m = { ...mo, parts, t, goal: t }; poseMotion(m); motions.push(m); }  // intake/hopper start stowed, like the start of a match
   }
+}
+// a wheel turns about its thin side, a roller about its long side: the box dimension unlike the other two
+function spinAxis(node, model){
+  const s = new THREE.Box3().setFromObject(node).applyMatrix4(new THREE.Matrix4().copy(model.matrixWorld).invert()).getSize(new THREE.Vector3()).toArray();
+  const score = s.map((v, i) => { const o = s.filter((_, j) => j !== i); return Math.abs(v - (o[0] + o[1]) / 2) - Math.abs(o[0] - o[1]); });
+  const i = score.indexOf(Math.max(...score)); return [0, 1, 2].map(j => j === i ? 1 : 0);
 }
 const _q = new THREE.Quaternion(), _v = new THREE.Vector3();
 function poseMotion(m){
@@ -427,6 +441,8 @@ function stepMotions(dt){
 }
 function buildMotionUI(){
   if (!motions.length) return;
+  if (/debug/.test(location.search)) window.__m = motions;
+  if (/debug/.test(location.search)) console.log('motions', motions.map(m => m.key + ':' + m.parts.length + ':' + m.parts.map(p => p.axis && p.axis.toArray().map(v => v.toFixed(1)).join('/')).join(' ')).join(' | '));
   const box = document.getElementById('motionBtns'); document.getElementById('motion').hidden = false;
   for (const m of motions) {
     const b = document.createElement('button'); b.className = 'reset';
