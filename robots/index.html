@@ -438,7 +438,13 @@ function setupMotions(root){
       const nodes = [];
       let scope = model; const within = p.within || mo.within;
       if (within) model.traverse(o => { if (scope === model && norm(o.name).startsWith(norm(within))) scope = o; });
-      scope.traverse(o => { if (hits(p, o) && !nodes.some(n => isAncestor(n, o))) nodes.push(o); });
+      // skip: boxes in CAD coordinates [[x0,y0,z0],[x1,y1,z1]]; a match whose centre falls inside one is left out
+      // only: one such box; matches outside it are left out
+      const inv = new THREE.Matrix4().copy(model.matrixWorld).invert();
+      const inBox = (o, [a, b]) => { const c = new THREE.Box3().setFromObject(o).getCenter(new THREE.Vector3()).applyMatrix4(inv);
+        return c.x >= a[0] && c.x <= b[0] && c.y >= a[1] && c.y <= b[1] && c.z >= a[2] && c.z <= b[2]; };
+      const skipped = o => (p.skip || []).some(bx => inBox(o, bx)) || (p.only ? !inBox(o, p.only) : false);
+      scope.traverse(o => { if (hits(p, o) && !nodes.some(n => isAncestor(n, o)) && !skipped(o)) nodes.push(o); });
       for (const node of nodes) {
         const toParent = new THREE.Matrix4().copy(node.parent.matrixWorld).invert().multiply(model.matrixWorld);
         const part = { node, p0: node.position.clone(), q0: node.quaternion.clone() };
@@ -498,25 +504,31 @@ function stepMotions(dt){
 }
 function buildMotionUI(){
   if (!motions.length) return;
-  if (/debug/.test(location.search)) { window.__m = motions; window.THREE = THREE; }
+  if (/debug/.test(location.search)) { window.__m = motions; window.THREE = THREE; window.__v = { scene, camera, controls, renderer, redraw: () => { dirty = true; } }; }
   if (/debug/.test(location.search)) console.log('motions', motions.map(m => m.key + ':' + m.parts.length + ':' + m.parts.map(p => p.axis && p.axis.toArray().map(v => v.toFixed(1)).join('/')).join(' ')).join(' | '));
   const box = document.getElementById('motionBtns'); document.getElementById('motion').hidden = false;
+  const followers = m => motions.filter(f => f.follows === m.key);
+  // m.want is where the button is headed; each member gets there after its own delay
+  const toggle = m => { const g = (m.want ?? m.goal) ? 0 : 1; m.want = g;
+    for (const x of [m, ...followers(m)]) setTimeout(() => { x.goal = g; }, ((g ? x.out : x.in) || 0) * 1000);
+    m.label(); };
   for (const m of motions) {
+    if (m.follows) continue;
     const b = document.createElement('button'); b.className = 'reset';
-    const label = () => b.textContent = (m.goal ? m.off : m.on);
+    const label = () => b.textContent = ((m.want ?? m.goal) ? m.off : m.on);
     if (m.index) {
       b.textContent = m.on;
       m.label = () => { m.from = m.from + (m.to - m.from) * ease(m.t); m.to += m.index; m.t = 0; };
       b.addEventListener('click', m.label); box.appendChild(b); continue;
     }
     m.label = label;
-    b.addEventListener('click', () => { m.goal = m.goal ? 0 : 1; label(); });
+    b.addEventListener('click', () => { if (followers(m).length) toggle(m); else { m.goal = m.goal ? 0 : 1; label(); } });
     label(); box.appendChild(b);
   }
   // show them off once: deploy everything shortly after the model appears
   // play once in order (cfg stage), like a robot enabling: deploy, spin up, feed
-  if (!reduceMotion) motions.filter(m => m.auto !== false).forEach((m, i) =>
-    setTimeout(() => { if (!m.index) m.goal = m.start ? 0 : 1; m.label(); }, 900 + (m.at ?? i * 0.5) * 1000));   // at: seconds into the sequence
+  if (!reduceMotion) motions.filter(m => m.auto !== false && !m.follows).forEach((m, i) =>
+    setTimeout(() => { if (followers(m).length) { if (!m.want) toggle(m); return; } if (!m.index) m.goal = m.start ? 0 : 1; m.label(); }, 900 + (m.at ?? i * 0.5) * 1000));   // at: seconds into the sequence
 }
 
 /* ---------- explode ---------- */
