@@ -50,7 +50,7 @@ export const robots = {
                   skip: [[[-0.3, 0.28, 0.25], [-0.19, 0.32, 0.42]]], rotate: { axis: 'auto' } },
                 { within: '6632-26-22000A', match: ['occurrence of 24t Aluminum Pulley', 'occurrence of 36t Pocketed Steel Spur Gear', 'occurrence of 12" ThunderHex (1687 in)'], rotate: { axis: 'auto' } },
                 { within: '6632-26-22000A', match: ['occurrence of 2" Solid Urethane Wheel', 'occurrence of 18t Steel Spur Gear', 'occurrence of 12" ThunderHex (16688 in)'], rotate: { axis: 'auto', rate: -2 } }] },
-      { key: 'indexer', on: 'Run indexer', off: 'Stop indexer', spin: 600, at: 3.4,
+      { key: 'indexer', on: 'Run indexer', off: 'Stop indexer', spin: 600, at: 3.4, auto: false,   // runs when you shoot
         parts: [{ within: '6632-26-31000A', match: ['occurrence of 2" Vectored Intake Wheel', 'occurrence of 2" Compliant Wheel', 'occurrence of 3D-Print Adapter'],
                   re: /^occurrence_of_(\d+t_|12"_ThunderHex|12"_Rounded_Hex)/, rotate: { axis: 'auto' } },
                 { within: '6632-26-31000A', match: ['Tube Roller System'], rotate: { axis: 'auto', rate: -1 } },
@@ -66,9 +66,10 @@ export const robots = {
     // Fuel (REBUILT's 5.91" yellow foam balls) isn't in the CAD export, so the viewer draws it.
     // Shoot fires the hopper empty at `rate` balls a second: each ball is pulled past the vectoring wheels (via),
     // meets the drum at entryAt degrees round its axis (y,z), rides it under the hood and leaves where the hood
-    // rollers (exitAt) are, so the hood angle changes the shot. The intake refills the hopper while it runs.
+    // rollers (exitAt) are, so the hood angle changes the shot. With the hopper empty the same button reads Intake fuel:
+    // it deploys the intake and runs it until the hopper is full. The indexer only runs while shooting.
     fuel: { radius: 0.075, color: '#f3c80f', rate: 18, start: 0, shooter: 'shooter', indexer: 'indexer',
-      on: 'Shoot fuel', off: 'Stop shooting', empty: 'Hopper empty',
+      on: 'Shoot fuel', off: 'Stop shooting', load: 'Intake fuel', loadingLabel: 'Intaking fuel…',
       hopper: { x: [-0.225, -0.075, 0.075, 0.225], y: [-0.14, -0.29], z: [0.275, 0.425], yRides: [-0.44, -0.59], rides: 'occurrence of Extending Hopper Back Plate' },
       shoot: { axis: [0.1015, 0.4125], R: 0.12, entryAt: -30, via: [-0.03, 0.29], lanes: [-0.075, 0, 0.075], exitAt: 'occurrence of 2" Solid Urethane Wheel',
         travel: 0.12, arc: 0.07, flight: 1.0, speed: 4.5, gravity: 4 },
@@ -127,11 +128,12 @@ export const robots = {
     // Shoot button (no physics): the ball at `feed` rises to `entry`, rides round the flywheel (axis at y,z = `axis`)
     // and leaves where the hood's rear roller (`exitAt`) is, so raising the hood changes the shot. Times in seconds.
     shoot: { within: 'Rotor', balls: /^Opaque\((145,7,255|0,192,0)\)/, cycle: 'spindexer', flywheel: 'shooter',
-      on: 'Shoot', reload: 'Reload balls', feed: [-0.0503, 0.0018], entry: [0.03, -0.0185, 0.18], axis: [-0.086, 0.26],
+      on: 'Shoot', reload: 'Intake balls', loading: 'Sorting…', shootSeconds: 0.3, feed: [-0.0503, 0.0018], entry: [0.03, -0.0185, 0.18], axis: [-0.086, 0.26],
       exitAt: 'Shooter Spin Roller', ride: 0.3, lift: 0.35, arc: 0.2, flight: 1.3, speed: 2.4, gravity: 2.5,
       // Cycle turns the spindexer one way and the transfer arm folds back to let balls past; Shoot turns it the other way
       // (shootTurn) and the arm locks, so the ball rides up it (to rampAt degrees round the spindexer, rising rampRise) into the flywheel
-      // with the intake running, an empty pod facing the intake (at, CAD x,y) gets a ball rolled in from the floor
+      // once all three are fired, Shoot reads Intake balls: the intake rolls a ball into the pod facing it (at, CAD x,y),
+      // then the spindexer cycles the next empty pod round, three times. Mashing Shoot fires the next ones as fast as it turns (shootSeconds)
       intake: { rollers: 'rollers', at: [-0.0503, 0.0018, 0], from: -0.5, mouth: -0.2, roll: 0.55, lift: 0.4 },
       shootTurn: -120, rampAt: 312, rampRise: 0.05, pivot: [0, 0.064, 0.1236], podRadius: 0.08, radius: 0.0635,
       flap: { within: '00_Spindexer', mesh: /^Opaque\(230,230,230\)/, box: [[0.04, -0.04, 0.11], [0.09, 0, 0.22]],

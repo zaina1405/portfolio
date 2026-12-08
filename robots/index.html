@@ -531,7 +531,7 @@ function stepMotions(dt){
       m.w += (m.goal - m.w) * Math.min(1, dt * 2.5); if (!m.goal && m.w < 0.01) m.w = 0;
       m.ang = (m.ang + m.spin * m.w * dt) % 36000; poseMotion(m); busy = true; continue;
     }
-    if (m.index) { if (m.t < 1) { m.t = Math.min(1, m.t + dt / (m.seconds || 0.8)); poseMotion(m); busy = true; } continue; }
+    if (m.index) { if (m.t < 1) { m.t = Math.min(1, m.t + dt / (m.dur || m.seconds || 0.8)); poseMotion(m); busy = true; } continue; }
     if (m.t === m.goal) continue;
     m.t = m.goal > m.t ? Math.min(m.goal, m.t + dt / (m.seconds || 1.2)) : Math.max(m.goal, m.t - dt / (m.seconds || 1.2));
     poseMotion(m); busy = true;
@@ -540,7 +540,7 @@ function stepMotions(dt){
   return busy;
 }
 // indexing mechanisms (spindexer) turn by a step per click; a click mid-turn carries on from where it is
-function turnIndex(m, deg){ m.from = m.from + (m.to - m.from) * ease(m.t); m.to += deg; m.t = 0; }
+function turnIndex(m, deg, secs){ m.from = m.from + (m.to - m.from) * ease(m.t); m.to += deg; m.t = 0; m.dur = secs; }
 function buildMotionUI(){
   if (!motions.length) return;
   if (/debug/.test(location.search)) { window.__m = motions; window.THREE = THREE; window.__v = { scene, camera, controls, renderer, redraw: () => { dirty = true; }, balls, get shot(){ return shot; }, get flap(){ return flap; }, get fuel(){ return fuel; } }; }
@@ -558,7 +558,7 @@ function buildMotionUI(){
     if (m.index) {
       b.textContent = m.on;
       m.label = () => turnIndex(m, m.index);
-      b.addEventListener('click', () => { if (!shot && !intakeRun) m.label(); }); box.appendChild(b);
+      b.addEventListener('click', () => { if (!shot && !intakeRun && !autoLoad) m.label(); }); box.appendChild(b);
       if (cfg.shoot && cfg.shoot.cycle === m.key && balls.length) {
         const sb = document.createElement('button'); sb.className = 'reset'; shootBtn = sb;
         sb.addEventListener('click', shoot); box.appendChild(sb); shootLabel();
@@ -566,11 +566,12 @@ function buildMotionUI(){
       continue;
     }
     m.label = label;
+    m.toggle = () => { if (followers(m).length) toggle(m); else { m.goal = m.goal ? 0 : 1; label(); } };
     b.addEventListener('click', () => { if (followers(m).length) toggle(m); else { m.goal = m.goal ? 0 : 1; label(); } });
     label(); box.appendChild(b);
     if (cfg.fuel && m.key === cfg.fuel.shooter) {
       const fb = document.createElement('button'); fb.className = 'reset'; fuelBtn = fb;
-      fb.addEventListener('click', () => { if (!fuel) return; fuel.firing = !fuel.firing && fuel.slots.some(x => x.ball); fuelLabel(); });
+      fb.addEventListener('click', fuelClick);
       box.appendChild(fb); fuelLabel();
     }
   }
@@ -584,7 +585,7 @@ function buildMotionUI(){
    No physics: the ball at the feed pod rises into the shooter, rides round the flywheel under the hood,
    leaves along the tangent where the hood's rear roller sits (so the hood angle changes the shot) and fades out.
    Everything here is in CAD coordinates (metres, Z up), like the motions. */
-const balls = []; let shot = null, shootBtn = null, cadRoot = null;
+const balls = []; let shot = null, shootBtn = null, cadRoot = null, autoLoad = null, shotQueue = 0; const flying = [];
 function setupShots(root){
   const S = cfg.shoot; if (!S) return;
   cadRoot = root.children[0] || root; root.updateMatrixWorld(true);
@@ -688,13 +689,14 @@ let intakeRun = null;
 // where a ball's pod is right now (CAD), whether or not the ball is in it
 function homeCenter(b){ cadRoot.updateMatrixWorld(true);
   return b.c.clone().applyMatrix4(new THREE.Matrix4().compose(b.p0, b.q0, b.s0)).applyMatrix4(b.home.matrixWorld).applyMatrix4(_m.copy(cadRoot.matrixWorld).invert()); }
-function shootLabel(){ if (shootBtn) shootBtn.textContent = balls.some(b => b.here) ? cfg.shoot.on : cfg.shoot.reload; }
+function shootLabel(){ if (shootBtn) shootBtn.textContent = autoLoad ? cfg.shoot.loading : balls.some(b => b.here) ? cfg.shoot.on : cfg.shoot.reload; }
 function shoot(){
-  const S = cfg.shoot; if (shot) return;
+  const S = cfg.shoot; if (autoLoad || intakeRun) return;
   const cyc = motions.find(m => m.key === S.cycle), fly = motions.find(m => m.key === S.flywheel);
   const left = balls.filter(b => b.here);
-  if (!left.length) { reload(); return; }
-  if (cyc && cyc.t < 1) return;
+  if (!left.length && !shot) { reload(); return; }
+  // mashing Shoot while a ball is on its way queues the rest: they go as fast as the spindexer can turn
+  if (shot || (cyc && cyc.t < 1)) { shotQueue = Math.min(shotQueue + 1, left.length - (shot && shot.ball && shot.ball.here ? 1 : 0)); return; }
   const feed = new THREE.Vector3(...S.feed);
   const near = b => { const c = cadCenter(b); return Math.hypot(c.x - feed.x, c.y - feed.y); };
   let ball = left.find(b => near(b) < 0.03);
@@ -706,13 +708,13 @@ function shoot(){
   }
   shot = { wait, ball, t: 0 };
 }
+// empty: run the intake and let it sort a ball into each pod, cycling between them, like loading on the field
 function reload(){
-  for (const b of balls) {
-    b.home.add(b.mesh); b.mesh.position.copy(b.p0); b.mesh.quaternion.copy(b.q0); b.mesh.scale.copy(b.s0);
-    b.mesh.material.opacity = b.mesh.material.userData.base.opacity; b.mesh.material.transparent = b.mesh.material.userData.base.transparent;
-    b.mesh.visible = true; b.here = true; b.pop = 0;
-  }
-  shootLabel(); renderer.shadowMap.needsUpdate = true; dirty = true;
+  const I = cfg.shoot.intake, ro = I && motions.find(m => m.key === I.rollers);
+  if (!ro || autoLoad) return;
+  autoLoad = { wasOn: !!ro.goal }; shotQueue = 0;
+  if (!ro.goal) ro.toggle();
+  shootLabel();
 }
 // place a ball's centre at P (CAD), scaled by k about its centre, turned by q on top of its rest pose
 function placeBall(b, P, k, q){
@@ -721,25 +723,59 @@ function placeBall(b, P, k, q){
   b.mesh.position.copy(P).sub(_c.copy(b.c).multiply(b.mesh.scale).applyQuaternion(b.mesh.quaternion));
 }
 const _q2 = new THREE.Quaternion(), _x = new THREE.Vector3(1, 0, 0), _id = new THREE.Quaternion();
+function flyShot(shot, dt){
+  const S = cfg.shoot, b = shot.ball, cyc = motions.find(m => m.key === S.cycle);
+  if (shot.t === 0) {   // launch: the spindexer turns the locked way and the ball rides the transfer arm up
+    b.here = false; shootLabel();
+    if (cyc) turnIndex(cyc, S.shootTurn, S.shootSeconds);
+    shot.P0 = cadCenter(b); cadRoot.attach(b.mesh); b.q1 = b.mesh.quaternion.clone();
+    b.mesh.material.transparent = true;
+    const A = S.axis, E = new THREE.Vector3(...S.entry);
+    const roller = cadRoot.getObjectByName(S.exitAt.replace(/ /g, '_')) || null;
+    const r = roller ? new THREE.Box3().setFromObject(roller).getCenter(new THREE.Vector3()).applyMatrix4(_m.copy(cadRoot.matrixWorld).invert()) : null;
+    shot.R = Math.hypot(E.y - A[0], E.z - A[1]);
+    shot.f0 = Math.atan2(E.y - A[0], -(E.z - A[1]));
+    shot.f1 = r ? Math.atan2(r.y - A[0], -(r.z - A[1])) : shot.f0 + 1.5;
+    shot.E = E; shot.X = null;
+  }
+  shot.t += dt;
+  const T0 = S.ride, T1 = T0 + S.lift, T2 = T1 + S.arc, T3 = T2 + S.flight, t = shot.t, A = S.axis, [px, py] = S.pivot;
+  const P = new THREE.Vector3(); let k = 1;
+  if (shot.a0 === undefined) { shot.a0 = Math.atan2(shot.P0.y - py, shot.P0.x - px); shot.a1 = THREE.MathUtils.degToRad(S.rampAt);
+    // ride the way the spindexer turns (shootTurn > 0: clockwise from above, angles falling)
+    const s = S.shootTurn > 0 ? -1 : 1; while (s * (shot.a1 - shot.a0) < 0) shot.a1 += s * 2 * Math.PI; while (s * (shot.a1 - shot.a0) > 2 * Math.PI) shot.a1 -= s * 2 * Math.PI; }
+  const rideTo = u => { const a = shot.a0 + (shot.a1 - shot.a0) * u, r = Math.hypot(shot.P0.x - px, shot.P0.y - py); return new THREE.Vector3(px + r * Math.cos(a), py + r * Math.sin(a), shot.P0.z + S.rampRise * u * u); };
+  if (t < T0) P.copy(rideTo(t / T0));
+  else if (t < T1) { const u = ease((t - T0) / S.lift); P.lerpVectors(rideTo(1), shot.E, u); }
+  else if (t < T2) { const f = shot.f0 + (shot.f1 - shot.f0) * ((t - T1) / S.arc); P.set(shot.E.x, A[0] + shot.R * Math.sin(f), A[1] - shot.R * Math.cos(f)); }
+  else {
+    const u = t - T2, f = shot.f1, d = Math.sign(shot.f1 - shot.f0) || 1;
+    P.set(shot.E.x, A[0] + shot.R * Math.sin(f) + d * Math.cos(f) * S.speed * u, A[1] - shot.R * Math.cos(f) + d * Math.sin(f) * S.speed * u - 0.5 * S.gravity * u * u);
+    const fade = Math.min(1, Math.max(0, (u - S.flight * 0.35) / (S.flight * 0.65)));
+    k = 1 - 0.6 * fade; b.mesh.material.opacity = 1 - fade;
+  }
+  // backspin once it reaches the flywheel
+  placeBall(b, P, k, t > T1 ? _q2.setFromAxisAngle(_x, -(t - T1) * 25) : _id);
+  if (t >= T3) { b.mesh.visible = false; return true; }
+  return false;
+}
+
 function stepShots(dt){
   let busy = false;
-  for (const b of balls) if (b.pop !== undefined && b.pop < 1) {   // reloaded balls grow back in their pods
-    b.pop = Math.min(1, b.pop + dt / 0.35); const k = ease(b.pop);
-    b.mesh.scale.copy(b.s0).multiplyScalar(Math.max(k, 0.001));
-    b.mesh.position.copy(b.p0).add(_c.copy(b.c).multiply(b.s0).applyQuaternion(b.q0).multiplyScalar(1 - k)); busy = true;
-  }
-  // intake: while the rollers run, an empty pod facing the intake gets a ball rolled in off the floor
+  // reloading (autoLoad): the intake rolls a ball into the empty pod facing it, then the spindexer cycles the next one round
   const S0 = cfg.shoot, I = S0 && S0.intake;
-  if (I && !intakeRun && !(shot && shot.ball && shot.t < S0.ride + S0.lift)) {
+  if (I && autoLoad && !intakeRun && !shot && !flying.length) {
     const ro = motions.find(m => m.key === I.rollers), cy = motions.find(m => m.key === S0.cycle);
     if (ro && ro.goal && ro.w > 0.5 && (!cy || cy.t >= 1)) {
       const want = new THREE.Vector3(...I.at);
-      const b = balls.find(b => !b.here && !(shot && shot.ball === b) && b.mesh.visible === false && homeCenter(b).setZ(0).distanceTo(want.setZ(0)) < 0.03);
-      if (b) {
+      const b = balls.find(b => !b.here && homeCenter(b).setZ(0).distanceTo(want.setZ(0)) < 0.03);
+      if (b) {   // the pod facing the intake is empty: roll a ball in off the floor
         cadRoot.attach(b.mesh); b.q1 = b.mesh.quaternion.clone(); b.mesh.visible = true; b.mesh.material.transparent = true; b.mesh.material.opacity = 0;
         intakeRun = { b, t: 0, dest: homeCenter(b) };
-      }
+      } else if (balls.some(b => !b.here)) { if (cy) turnIndex(cy, cy.index); }   // full: cycle the next empty pod round
+      else { if (!autoLoad.wasOn) ro.toggle(); autoLoad = null; shootLabel(); }   // all sorted: done
     }
+    busy = true;
   }
   if (intakeRun) {
     busy = true; const r = intakeRun, b = r.b; r.t += dt;
@@ -754,46 +790,15 @@ function stepShots(dt){
       b.here = true; intakeRun = null; shootLabel();
     }
   }
+  if (!shot && shotQueue > 0) { const cy = motions.find(m => m.key === S0.cycle); if (!cy || cy.t >= 1) { shotQueue--; shoot(); } }
   if (shot) {
     busy = true;
     if (shot.wait > 0) { shot.wait -= dt; }
     else if (shot.retry) { shot = null; shoot(); }
-    else {
-      const S = cfg.shoot, b = shot.ball, cyc = motions.find(m => m.key === S.cycle);
-      if (shot.t === 0) {   // launch: the spindexer turns the locked way and the ball rides the transfer arm up
-        b.here = false; shootLabel();
-        if (cyc) turnIndex(cyc, S.shootTurn);
-        shot.P0 = cadCenter(b); cadRoot.attach(b.mesh); b.q1 = b.mesh.quaternion.clone();
-        b.mesh.material.transparent = true;
-        const A = S.axis, E = new THREE.Vector3(...S.entry);
-        const roller = cadRoot.getObjectByName(S.exitAt.replace(/ /g, '_')) || null;
-        const r = roller ? new THREE.Box3().setFromObject(roller).getCenter(new THREE.Vector3()).applyMatrix4(_m.copy(cadRoot.matrixWorld).invert()) : null;
-        shot.R = Math.hypot(E.y - A[0], E.z - A[1]);
-        shot.f0 = Math.atan2(E.y - A[0], -(E.z - A[1]));
-        shot.f1 = r ? Math.atan2(r.y - A[0], -(r.z - A[1])) : shot.f0 + 1.5;
-        shot.E = E; shot.X = null;
-      }
-      shot.t += dt;
-      const T0 = S.ride, T1 = T0 + S.lift, T2 = T1 + S.arc, T3 = T2 + S.flight, t = shot.t, A = S.axis, [px, py] = S.pivot;
-      const P = new THREE.Vector3(); let k = 1;
-      if (shot.a0 === undefined) { shot.a0 = Math.atan2(shot.P0.y - py, shot.P0.x - px); shot.a1 = THREE.MathUtils.degToRad(S.rampAt);
-        // ride the way the spindexer turns (shootTurn > 0: clockwise from above, angles falling)
-        const s = S.shootTurn > 0 ? -1 : 1; while (s * (shot.a1 - shot.a0) < 0) shot.a1 += s * 2 * Math.PI; while (s * (shot.a1 - shot.a0) > 2 * Math.PI) shot.a1 -= s * 2 * Math.PI; }
-      const rideTo = u => { const a = shot.a0 + (shot.a1 - shot.a0) * u, r = Math.hypot(shot.P0.x - px, shot.P0.y - py); return new THREE.Vector3(px + r * Math.cos(a), py + r * Math.sin(a), shot.P0.z + S.rampRise * u * u); };
-      if (t < T0) P.copy(rideTo(t / T0));
-      else if (t < T1) { const u = ease((t - T0) / S.lift); P.lerpVectors(rideTo(1), shot.E, u); }
-      else if (t < T2) { const f = shot.f0 + (shot.f1 - shot.f0) * ((t - T1) / S.arc); P.set(shot.E.x, A[0] + shot.R * Math.sin(f), A[1] - shot.R * Math.cos(f)); }
-      else {
-        const u = t - T2, f = shot.f1, d = Math.sign(shot.f1 - shot.f0) || 1;
-        P.set(shot.E.x, A[0] + shot.R * Math.sin(f) + d * Math.cos(f) * S.speed * u, A[1] - shot.R * Math.cos(f) + d * Math.sin(f) * S.speed * u - 0.5 * S.gravity * u * u);
-        const fade = Math.min(1, Math.max(0, (u - S.flight * 0.35) / (S.flight * 0.65)));
-        k = 1 - 0.6 * fade; b.mesh.material.opacity = 1 - fade;
-      }
-      // backspin once it reaches the flywheel
-      placeBall(b, P, k, t > T1 ? _q2.setFromAxisAngle(_x, -(t - T1) * 25) : _id);
-      if (t >= T3) { b.mesh.visible = false; shot = null; shootLabel(); }
-    }
+    else if (flyShot(shot, dt)) { shot = null; shootLabel(); }
+    else if (shot.t > S0.ride + S0.lift) { flying.push(shot); shot = null; }   // in the flywheel: the next one can feed
   }
+  for (let i = flying.length - 1; i >= 0; i--) { busy = true; if (flyShot(flying[i], dt)) { flying.splice(i, 1); shootLabel(); } }
   if (stepFlap(dt)) busy = true;
   if (busy) { renderer.shadowMap.needsUpdate = true; dirty = true; }
 }
@@ -829,7 +834,19 @@ function setupFuel(root){
 }
 function newFuel(){ const b = new THREE.Mesh(fuel.geo, fuel.mat); b.castShadow = true; b.receiveShadow = true; b.name = '__fuel'; return b; }
 function fuelLabel(){ if (!fuelBtn) return; const n = fuel.slots.filter(x => x.ball).length;
-  fuelBtn.textContent = fuel.firing ? cfg.fuel.off : n ? cfg.fuel.on : cfg.fuel.empty; }
+  fuelBtn.textContent = fuel.loading ? cfg.fuel.loadingLabel : fuel.firing ? cfg.fuel.off : n ? cfg.fuel.on : cfg.fuel.load; }
+// one button: Shoot fuel / Stop shooting, and Intake fuel when the hopper is empty
+function fuelClick(){
+  if (!fuel || fuel.loading) return;
+  if (fuel.firing) { fuel.firing = false; stopFeed(); }
+  else if (fuel.slots.some(x => x.ball)) { fuel.firing = true; const ix = fuel.indexer(); fuel.ranIx = ix && !ix.goal; if (fuel.ranIx) ix.toggle(); }
+  else { const it = fuel.intake(), ro = fuel.rollers();
+    fuel.loading = { it: it && !(it.want ?? it.goal), ro: ro && !ro.goal };
+    if (fuel.loading.it) it.toggle(); if (fuel.loading.ro) ro.toggle(); }
+  fuelLabel();
+}
+// the indexer only runs to empty the hopper: stop it again if shooting started it
+function stopFeed(){ const ix = fuel.indexer(); if (fuel.ranIx && ix && ix.goal) ix.toggle(); fuel.ranIx = false; }
 const _p = new THREE.Vector3(), _p2 = new THREE.Vector3();
 const bez = (a, c, b, u, out) => out.copy(a).multiplyScalar((1 - u) * (1 - u)).addScaledVector(c, 2 * u * (1 - u)).addScaledVector(b, u * u);
 function cadPos(obj){ return (obj.isMesh && obj.geometry === fuel.geo ? obj.getWorldPosition(new THREE.Vector3()) : new THREE.Box3().setFromObject(obj).getCenter(new THREE.Vector3())).applyMatrix4(_m.copy(fuel.cad.matrixWorld).invert()); }
@@ -839,12 +856,11 @@ function stepFuel(dt){
   // --- shooting: spin up, run the indexer, then fire whenever the drum is at speed
   if (fuel.firing) {
     if (sh && !sh.goal) { sh.goal = 1; sh.label(); }
-    if (ix && !ix.goal) { ix.goal = 1; ix.label(); }
     fuel.wait -= dt;
     while (fuel.wait <= 0 && (!sh || sh.w > 0.85)) {
       // the ball closest to the shooter goes first, top layer before bottom
       const full = fuel.slots.filter(x => x.ball && !x.reserved);
-      if (!full.length) { fuel.firing = false; fuelLabel(); break; }
+      if (!full.length) { fuel.firing = false; stopFeed(); fuelLabel(); break; }
       full.sort((a, b) => cadPos(b.ball).z - cadPos(a.ball).z || cadPos(b.ball).y - cadPos(a.ball).y);
       const sl = full[0], b = sl.ball; sl.ball = null;
       const P0 = cadPos(b); fuel.cad.attach(b); b.position.copy(P0);
@@ -862,10 +878,13 @@ function stepFuel(dt){
   } else fuel.wait = 0;
   // --- intake: while it's deployed and the rollers run, pull fuel in until the hopper is full
   const it = fuel.intake(), ro = fuel.rollers(), I = F.intake;
-  if (it && ro && it.t > 0.98 && ro.goal && ro.w > 0.5 && !fuel.firing) {
+  if (fuel.loading && it && ro && it.t > 0.98 && ro.goal && ro.w > 0.5) {
     fuel.spawnWait -= dt;
+    const free = fuel.slots.filter(x => !x.ball && !x.reserved);
+    if (!free.length && !fuel.moving.some(m => m.kind === 'in')) {   // hopper full: put the intake back how it was
+      if (fuel.loading.ro) ro.toggle(); if (fuel.loading.it) it.toggle(); fuel.loading = null; fuelLabel();
+    }
     if (fuel.spawnWait <= 0) {
-      const free = fuel.slots.filter(x => !x.ball && !x.reserved);
       if (free.length) {
         // fill from the shooter end back, bottom layer first
         free.sort((a, b) => (a.parent === fuel.cad ? 0 : 1) - (b.parent === fuel.cad ? 0 : 1) || a.p.z - b.p.z || b.p.y - a.p.y);
