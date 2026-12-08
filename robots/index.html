@@ -543,7 +543,7 @@ function stepMotions(dt){
 function turnIndex(m, deg){ m.from = m.from + (m.to - m.from) * ease(m.t); m.to += deg; m.t = 0; }
 function buildMotionUI(){
   if (!motions.length) return;
-  if (/debug/.test(location.search)) { window.__m = motions; window.THREE = THREE; window.__v = { scene, camera, controls, renderer, redraw: () => { dirty = true; }, balls, get shot(){ return shot; }, get flap(){ return flap; } }; }
+  if (/debug/.test(location.search)) { window.__m = motions; window.THREE = THREE; window.__v = { scene, camera, controls, renderer, redraw: () => { dirty = true; }, balls, get shot(){ return shot; }, get flap(){ return flap; }, get fuel(){ return fuel; } }; }
   if (/debug/.test(location.search)) console.log('motions', motions.map(m => m.key + ':' + m.parts.length + ':' + m.parts.map(p => p.axis && p.axis.toArray().map(v => v.toFixed(1)).join('/')).join(' ')).join(' | '));
   const box = document.getElementById('motionBtns'); document.getElementById('motion').hidden = false;
   const followers = m => motions.filter(f => f.follows === m.key);
@@ -558,7 +558,7 @@ function buildMotionUI(){
     if (m.index) {
       b.textContent = m.on;
       m.label = () => turnIndex(m, m.index);
-      b.addEventListener('click', () => { if (!shot) m.label(); }); box.appendChild(b);
+      b.addEventListener('click', () => { if (!shot && !intakeRun) m.label(); }); box.appendChild(b);
       if (cfg.shoot && cfg.shoot.cycle === m.key && balls.length) {
         const sb = document.createElement('button'); sb.className = 'reset'; shootBtn = sb;
         sb.addEventListener('click', shoot); box.appendChild(sb); shootLabel();
@@ -568,6 +568,11 @@ function buildMotionUI(){
     m.label = label;
     b.addEventListener('click', () => { if (followers(m).length) toggle(m); else { m.goal = m.goal ? 0 : 1; label(); } });
     label(); box.appendChild(b);
+    if (cfg.fuel && m.key === cfg.fuel.shooter) {
+      const fb = document.createElement('button'); fb.className = 'reset'; fuelBtn = fb;
+      fb.addEventListener('click', () => { if (!fuel) return; fuel.firing = !fuel.firing && fuel.slots.some(x => x.ball); fuelLabel(); });
+      box.appendChild(fb); fuelLabel();
+    }
   }
   // show them off once: deploy everything shortly after the model appears
   // play once in order (cfg stage), like a robot enabling: deploy, spin up, feed
@@ -679,6 +684,10 @@ function stepFlap(dt){
 }
 const _c = new THREE.Vector3(), _m = new THREE.Matrix4();
 function cadCenter(ball){ cadRoot.updateMatrixWorld(true); return _c.copy(ball.c).applyMatrix4(ball.mesh.matrixWorld).applyMatrix4(_m.copy(cadRoot.matrixWorld).invert()).clone(); }
+let intakeRun = null;
+// where a ball's pod is right now (CAD), whether or not the ball is in it
+function homeCenter(b){ cadRoot.updateMatrixWorld(true);
+  return b.c.clone().applyMatrix4(new THREE.Matrix4().compose(b.p0, b.q0, b.s0)).applyMatrix4(b.home.matrixWorld).applyMatrix4(_m.copy(cadRoot.matrixWorld).invert()); }
 function shootLabel(){ if (shootBtn) shootBtn.textContent = balls.some(b => b.here) ? cfg.shoot.on : cfg.shoot.reload; }
 function shoot(){
   const S = cfg.shoot; if (shot) return;
@@ -719,6 +728,32 @@ function stepShots(dt){
     b.mesh.scale.copy(b.s0).multiplyScalar(Math.max(k, 0.001));
     b.mesh.position.copy(b.p0).add(_c.copy(b.c).multiply(b.s0).applyQuaternion(b.q0).multiplyScalar(1 - k)); busy = true;
   }
+  // intake: while the rollers run, an empty pod facing the intake gets a ball rolled in off the floor
+  const S0 = cfg.shoot, I = S0 && S0.intake;
+  if (I && !intakeRun && !(shot && shot.ball && shot.t < S0.ride + S0.lift)) {
+    const ro = motions.find(m => m.key === I.rollers), cy = motions.find(m => m.key === S0.cycle);
+    if (ro && ro.goal && ro.w > 0.5 && (!cy || cy.t >= 1)) {
+      const want = new THREE.Vector3(...I.at);
+      const b = balls.find(b => !b.here && !(shot && shot.ball === b) && b.mesh.visible === false && homeCenter(b).setZ(0).distanceTo(want.setZ(0)) < 0.03);
+      if (b) {
+        cadRoot.attach(b.mesh); b.q1 = b.mesh.quaternion.clone(); b.mesh.visible = true; b.mesh.material.transparent = true; b.mesh.material.opacity = 0;
+        intakeRun = { b, t: 0, dest: homeCenter(b) };
+      }
+    }
+  }
+  if (intakeRun) {
+    busy = true; const r = intakeRun, b = r.b; r.t += dt;
+    const x = r.dest.x, rad = S0.radius, start = new THREE.Vector3(x, I.from, rad), mouth = new THREE.Vector3(x, I.mouth, rad), P = new THREE.Vector3();
+    const T1 = I.roll, T2 = T1 + I.lift;
+    if (r.t < T1) { P.lerpVectors(start, mouth, r.t / T1); b.mesh.material.opacity = Math.min(1, r.t / 0.25); r.spin = (r.spin || 0) + dt * (I.mouth - I.from) / T1 / rad; }
+    else { const u = ease(Math.min(1, (r.t - T1) / I.lift)); bez(mouth, new THREE.Vector3(x, (mouth.y + r.dest.y) / 2, rad + 0.01), r.dest, u, P); r.spin += dt * 8; b.mesh.material.opacity = 1; }
+    placeBall(b, P, 1, _q2.setFromAxisAngle(_x, r.spin));
+    if (r.t >= T2) {   // home: back into the spindexer, at rest in its pod
+      b.home.add(b.mesh); b.mesh.position.copy(b.p0); b.mesh.quaternion.copy(b.q0); b.mesh.scale.copy(b.s0);
+      b.mesh.material.opacity = b.mesh.material.userData.base.opacity; b.mesh.material.transparent = b.mesh.material.userData.base.transparent;
+      b.here = true; intakeRun = null; shootLabel();
+    }
+  }
   if (shot) {
     busy = true;
     if (shot.wait > 0) { shot.wait -= dt; }
@@ -758,6 +793,123 @@ function stepShots(dt){
     }
   }
   if (stepFlap(dt)) busy = true;
+  if (busy) { renderer.shadowMap.needsUpdate = true; dirty = true; }
+}
+
+/* ---------- fuel (cfg.fuel) ----------
+   The FRC export has no game pieces, so fuel is drawn here: a stock of balls in the hopper, a Shoot button that
+   fires them through the drum and out under the hood at cfg.fuel.rate a second, and an intake that pulls new
+   ones off the floor whenever the intake is deployed and its rollers are running. CAD coordinates throughout. */
+let fuel = null, fuelBtn = null;
+function setupFuel(root){
+  const F = cfg.fuel; if (!F) return;
+  const cad = root.children[0] || root; root.updateMatrixWorld(true);
+  const geo = new THREE.SphereGeometry(F.radius, 24, 16);
+  const mat = new THREE.MeshStandardMaterial({ color: F.color, roughness: 0.8, metalness: 0, envMapIntensity: 0.6 });
+  const find = name => { let n = null; cad.traverse(o => { if (!n && norm(o.name).startsWith(norm(name))) n = o; }); return n; };
+  const rides = F.hopper.rides ? find(F.hopper.rides) : null;
+  const slots = [];
+  for (const z of F.hopper.z) for (const y of F.hopper.y) for (const x of F.hopper.x) slots.push({ p: new THREE.Vector3(x, y, z), parent: cad, ball: null });
+  if (rides) {
+    // these sit in the part of the hopper that slides out, so they ride along with it (positions given hopper-out, as modelled)
+    const part = motions.flatMap(m => m.parts).find(p => p.node === rides), keep = rides.position.clone();
+    if (part) { rides.position.copy(part.p0); rides.updateMatrixWorld(true); }
+    for (const z of F.hopper.z) for (const y of F.hopper.yRides) for (const x of F.hopper.x) {
+      const lp = new THREE.Vector3(x, y, z).applyMatrix4(cad.matrixWorld).applyMatrix4(new THREE.Matrix4().copy(rides.matrixWorld).invert());
+      slots.push({ p: lp, parent: rides, ball: null });
+    }
+    rides.position.copy(keep); rides.updateMatrixWorld(true);
+  }
+  fuel = { F, cad, geo, mat, slots, moving: [], wait: 0, spawnWait: 0, firing: false,
+    exit: find(F.shoot.exitAt), shooter: () => motions.find(m => m.key === F.shooter), indexer: () => motions.find(m => m.key === F.indexer),
+    intake: () => motions.find(m => m.key === F.intake.deploy), rollers: () => motions.find(m => m.key === F.intake.rollers) };
+  slots.slice(0, F.start).forEach(sl => { sl.ball = newFuel(); sl.parent.add(sl.ball); sl.ball.position.copy(sl.p); });
+}
+function newFuel(){ const b = new THREE.Mesh(fuel.geo, fuel.mat); b.castShadow = true; b.receiveShadow = true; b.name = '__fuel'; return b; }
+function fuelLabel(){ if (!fuelBtn) return; const n = fuel.slots.filter(x => x.ball).length;
+  fuelBtn.textContent = fuel.firing ? cfg.fuel.off : n ? cfg.fuel.on : cfg.fuel.empty; }
+const _p = new THREE.Vector3(), _p2 = new THREE.Vector3();
+const bez = (a, c, b, u, out) => out.copy(a).multiplyScalar((1 - u) * (1 - u)).addScaledVector(c, 2 * u * (1 - u)).addScaledVector(b, u * u);
+function cadPos(obj){ return (obj.isMesh && obj.geometry === fuel.geo ? obj.getWorldPosition(new THREE.Vector3()) : new THREE.Box3().setFromObject(obj).getCenter(new THREE.Vector3())).applyMatrix4(_m.copy(fuel.cad.matrixWorld).invert()); }
+function stepFuel(dt){
+  if (!fuel) return;
+  const F = fuel.F, S = F.shoot, sh = fuel.shooter(), ix = fuel.indexer(); let busy = fuel.moving.length > 0;
+  // --- shooting: spin up, run the indexer, then fire whenever the drum is at speed
+  if (fuel.firing) {
+    if (sh && !sh.goal) { sh.goal = 1; sh.label(); }
+    if (ix && !ix.goal) { ix.goal = 1; ix.label(); }
+    fuel.wait -= dt;
+    while (fuel.wait <= 0 && (!sh || sh.w > 0.85)) {
+      // the ball closest to the shooter goes first, top layer before bottom
+      const full = fuel.slots.filter(x => x.ball && !x.reserved);
+      if (!full.length) { fuel.firing = false; fuelLabel(); break; }
+      full.sort((a, b) => cadPos(b.ball).z - cadPos(a.ball).z || cadPos(b.ball).y - cadPos(a.ball).y);
+      const sl = full[0], b = sl.ball; sl.ball = null;
+      const P0 = cadPos(b); fuel.cad.attach(b); b.position.copy(P0);
+      const lane = S.lanes[Math.floor(Math.random() * S.lanes.length)] + (Math.random() - 0.5) * 0.02;
+      const A = S.axis, R = S.R, f0 = THREE.MathUtils.degToRad(S.entryAt);
+      const E = new THREE.Vector3(lane, A[0] + R * Math.sin(f0), A[1] - R * Math.cos(f0));
+      const ex = fuel.exit ? cadPos(fuel.exit) : null;
+      const f1 = ex ? Math.atan2(ex.y - A[0], -(ex.z - A[1])) : f0 + 2.3;
+      const V = new THREE.Vector3(lane * 0.6 + P0.x * 0.4, S.via[0], S.via[1]);
+      b.material = fuel.mat.clone(); b.material.transparent = true;
+      fuel.moving.push({ kind: 'shot', b, t: 0, P0, V, E, f0, f1, T1: S.travel + P0.distanceTo(E) * 0.25 });
+      fuel.wait += 1 / F.rate; fuelLabel();
+    }
+    busy = true;
+  } else fuel.wait = 0;
+  // --- intake: while it's deployed and the rollers run, pull fuel in until the hopper is full
+  const it = fuel.intake(), ro = fuel.rollers(), I = F.intake;
+  if (it && ro && it.t > 0.98 && ro.goal && ro.w > 0.5 && !fuel.firing) {
+    fuel.spawnWait -= dt;
+    if (fuel.spawnWait <= 0) {
+      const free = fuel.slots.filter(x => !x.ball && !x.reserved);
+      if (free.length) {
+        // fill from the shooter end back, bottom layer first
+        free.sort((a, b) => (a.parent === fuel.cad ? 0 : 1) - (b.parent === fuel.cad ? 0 : 1) || a.p.z - b.p.z || b.p.y - a.p.y);
+        const sl = free[0]; sl.reserved = true;
+        const b = newFuel(); b.material = fuel.mat.clone(); b.material.transparent = true; b.material.opacity = 0; fuel.cad.add(b);
+        const dest = sl.p.clone().applyMatrix4(sl.parent.matrixWorld).applyMatrix4(_m.copy(fuel.cad.matrixWorld).invert());
+        const x = THREE.MathUtils.clamp(dest.x + (Math.random() - 0.5) * 0.08, -I.halfWidth, I.halfWidth);
+        fuel.moving.push({ kind: 'in', b, t: 0, sl, x });
+        fuel.spawnWait = 1 / I.rate;
+      }
+    }
+    busy = true;
+  }
+  // --- move everything in flight
+  for (let i = fuel.moving.length - 1; i >= 0; i--) {
+    const m = fuel.moving[i], b = m.b; m.t += dt;
+    if (m.kind === 'shot') {
+      const A = S.axis, R = S.R, T1 = m.T1, T2 = T1 + S.arc, T3 = T2 + S.flight, t = m.t;
+      if (t < T1) { const u = ease(t / T1); bez(m.P0, m.V, m.E, u, b.position); }
+      else if (t < T2) { const f = m.f0 + (m.f1 - m.f0) * ((t - T1) / S.arc); b.position.set(m.E.x, A[0] + R * Math.sin(f), A[1] - R * Math.cos(f)); }
+      else {
+        const u = t - T2, f = m.f1, d = Math.sign(m.f1 - m.f0) || 1;
+        b.position.set(m.E.x, A[0] + R * Math.sin(f) + d * Math.cos(f) * S.speed * u, A[1] - R * Math.cos(f) + d * Math.sin(f) * S.speed * u - 0.5 * S.gravity * u * u);
+        const fade = Math.min(1, Math.max(0, (u - S.flight * 0.4) / (S.flight * 0.6)));
+        b.scale.setScalar(1 - 0.5 * fade); b.material.opacity = 1 - fade;
+      }
+      if (t > T1) b.rotation.x -= dt * 30;   // backspin off the drum
+      if (t >= T3) { fuel.cad.remove(b); b.material.dispose(); fuel.moving.splice(i, 1); }
+    } else {
+      // roll in from the floor, up over the intake rollers, drop into the hopper
+      const r = F.radius, T1 = I.roll, T2 = T1 + I.lift, T3 = T2 + I.drop, t = m.t;
+      const start = _p.set(m.x, I.from, r), mouth = _p2.set(m.x, I.mouth, r);
+      if (t < T1) { const u = t / T1; b.position.lerpVectors(start, mouth, u); b.rotation.x += dt * (I.mouth - I.from) / T1 / r; b.material.opacity = Math.min(1, t / 0.2); }
+      else if (t < T2) { const u = ease((t - T1) / I.lift); bez(mouth, new THREE.Vector3(m.x, I.over[0] - 0.08, I.over[1] - 0.06), new THREE.Vector3(m.x, I.over[0], I.over[1]), u, b.position); b.rotation.x -= dt * 12; b.material.opacity = 1; }
+      else {
+        const u = ease(Math.min(1, (t - T2) / I.drop));
+        const dest = m.sl.p.clone().applyMatrix4(m.sl.parent.matrixWorld).applyMatrix4(_m.copy(fuel.cad.matrixWorld).invert());
+        const top = new THREE.Vector3(m.x, I.over[0], I.over[1]);
+        bez(top, new THREE.Vector3((m.x + dest.x) / 2, (top.y + dest.y) / 2, Math.max(top.z, dest.z) + 0.05), dest, u, b.position);
+      }
+      if (t >= T3) {
+        b.material.dispose(); b.material = fuel.mat; m.sl.parent.attach(b); b.position.copy(m.sl.p); b.rotation.set(0, 0, 0);
+        m.sl.ball = b; m.sl.reserved = false; fuel.moving.splice(i, 1); fuelLabel();
+      }
+    }
+  }
   if (busy) { renderer.shadowMap.needsUpdate = true; dirty = true; }
 }
 
@@ -877,6 +1029,7 @@ try {
 scene.add(robot);
 indexSubsystems(robot);
 setupShots(robot);
+setupFuel(robot);
 buildList();
 buildMotionUI();
 // ground grid that fades out
@@ -943,7 +1096,7 @@ function tick(){
     if (fly.t >= 1) fly = null;
   }
   const moved = controls.update();
-  stepMotions(dt); stepShots(dt); stepBlink(clock.elapsedTime);
+  stepMotions(dt); stepShots(dt); stepFuel(dt); stepBlink(clock.elapsedTime);
   if (moved || fly || dirty) { renderer.render(scene, camera); dirty = false; perf(dt);
     if (params.has('debug')) document.body.dataset.stats = JSON.stringify({ gpu:gpuName, calls:renderer.info.render.calls, tris:renderer.info.render.triangles, tier, pr:renderer.getPixelRatio() }); }
 }

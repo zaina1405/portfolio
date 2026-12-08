@@ -63,6 +63,16 @@ export const robots = {
         parts: [{ match: ['occurrence of Tube 1"x1"x12.13"', 'occurrence of Outside Climb Hook Plate', 'occurrence of Inside Climb Hook Plate',
           'occurrence of Wall Climb Hook Spacer', 'occurrence of Middle Climb Hook Spacer', 'Thrifty Telescoping Tube Slider'], slide: { dir: [0, 0, 1], stowed: 0.2413 } }] }
     ],
+    // Fuel (REBUILT's 5.91" yellow foam balls) isn't in the CAD export, so the viewer draws it.
+    // Shoot fires the hopper empty at `rate` balls a second: each ball is pulled past the vectoring wheels (via),
+    // meets the drum at entryAt degrees round its axis (y,z), rides it under the hood and leaves where the hood
+    // rollers (exitAt) are, so the hood angle changes the shot. The intake refills the hopper while it runs.
+    fuel: { radius: 0.075, color: '#f3c80f', rate: 18, start: 16, shooter: 'shooter', indexer: 'indexer',
+      on: 'Shoot fuel', off: 'Stop shooting', empty: 'Hopper empty',
+      hopper: { x: [-0.225, -0.075, 0.075, 0.225], y: [-0.14, -0.29], z: [0.275, 0.425], yRides: [-0.44, -0.59], rides: 'occurrence of Extending Hopper Back Plate' },
+      shoot: { axis: [0.1015, 0.4125], R: 0.12, entryAt: -30, via: [-0.03, 0.29], lanes: [-0.075, 0, 0.075], exitAt: 'occurrence of 2" Solid Urethane Wheel',
+        travel: 0.12, arc: 0.07, flight: 1.0, speed: 4.5, gravity: 4 },
+      intake: { deploy: 'intake', rollers: 'rollers', rate: 7, halfWidth: 0.26, from: -1.05, mouth: -0.7, over: [-0.55, 0.4], roll: 0.55, lift: 0.22, drop: 0.3 } },
     recolor: [
       { match: ['occurrence of Rack'], color: '#151517' },
       { match: ['occurrence of Camera Cover', 'occurrence of Backwards Camera Cover', 'occurrence of Camera Mount'], color: '#e8e8ea' }
@@ -121,6 +131,8 @@ export const robots = {
       exitAt: 'Shooter Spin Roller', ride: 0.3, lift: 0.35, arc: 0.2, flight: 1.3, speed: 2.4, gravity: 2.5,
       // Cycle turns the spindexer one way and the transfer arm folds back to let balls past; Shoot turns it the other way
       // (shootTurn) and the arm locks, so the ball rides up it (to rampAt degrees round the spindexer, rising rampRise) into the flywheel
+      // with the intake running, an empty pod facing the intake (at, CAD x,y) gets a ball rolled in from the floor
+      intake: { rollers: 'rollers', at: [-0.0503, 0.0018, 0], from: -0.5, mouth: -0.2, roll: 0.55, lift: 0.4 },
       shootTurn: 120, rampAt: 328, rampRise: 0.05, pivot: [0, 0.064, 0.1236], podRadius: 0.08, radius: 0.0635,
       flap: { within: '00_Spindexer', mesh: /^Opaque\(230,230,230\)/, box: [[0.04, -0.04, 0.11], [0.09, 0, 0.22]],
               hinge: [0.0655, -0.022, 0.205], axis: [0.6, -0.8, 0], max: 90 } },
