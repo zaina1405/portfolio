@@ -67,7 +67,7 @@ export const robots = {
     // Shoot fires the hopper empty at `rate` balls a second: each ball is pulled past the vectoring wheels (via),
     // meets the drum at entryAt degrees round its axis (y,z), rides it under the hood and leaves where the hood
     // rollers (exitAt) are, so the hood angle changes the shot. The intake refills the hopper while it runs.
-    fuel: { radius: 0.075, color: '#f3c80f', rate: 18, start: 16, shooter: 'shooter', indexer: 'indexer',
+    fuel: { radius: 0.075, color: '#f3c80f', rate: 18, start: 0, shooter: 'shooter', indexer: 'indexer',
       on: 'Shoot fuel', off: 'Stop shooting', empty: 'Hopper empty',
       hopper: { x: [-0.225, -0.075, 0.075, 0.225], y: [-0.14, -0.29], z: [0.275, 0.425], yRides: [-0.44, -0.59], rides: 'occurrence of Extending Hopper Back Plate' },
       shoot: { axis: [0.1015, 0.4125], R: 0.12, entryAt: -30, via: [-0.03, 0.29], lanes: [-0.075, 0, 0.075], exitAt: 'occurrence of 2" Solid Urethane Wheel',
@@ -107,8 +107,8 @@ export const robots = {
     // pivots from the Onshape mates (spindexer Revolute 1, hood Revolute 1, -15 to 0 deg); V2 turned the shooter 180 deg
     motions: [
       // rest -12: the CAD has a ball sitting inside the locked transfer arm; 12 degrees on it sits just past the arm, ready to shoot
-      { key: 'spindexer', on: 'Cycle', index: -120, rest: -12, seconds: 0.8, at: 1.2, within: '00_Spindexer',
-        parts: [{ match: ['Rotor'], rotate: { axis: [0, 0, -1], pivot: [0, 0.064, 0.058], stowed: 0 } }] },   // counter-clockwise from above
+      { key: 'spindexer', on: 'Cycle', index: 120, rest: -12, seconds: 0.8, at: 1.2, within: '00_Spindexer',
+        parts: [{ match: ['Rotor'], rotate: { axis: [0, 0, -1], pivot: [0, 0.064, 0.058], stowed: 0 } }] },   // Cycle: clockwise from above
       { key: 'hood', on: 'Lower hood', off: 'Raise hood', seconds: 1.0, within: 'Shooter', start: 1, at: 0,
         parts: [{ match: ['Moving Hood'], rotate: { axis: [-1, 0, 0], pivot: [0, -0.0856, 0.2614], stowed: -15 } },
                 // servo gears driving the 319t hood sector: 319/34 x 15 deg, turning the other way
@@ -127,17 +127,19 @@ export const robots = {
     // Shoot button (no physics): the ball at `feed` rises to `entry`, rides round the flywheel (axis at y,z = `axis`)
     // and leaves where the hood's rear roller (`exitAt`) is, so raising the hood changes the shot. Times in seconds.
     shoot: { within: 'Rotor', balls: /^Opaque\((145,7,255|0,192,0)\)/, cycle: 'spindexer', flywheel: 'shooter',
-      on: 'Shoot', reload: 'Reload balls', feed: [0.079, 0.0515], entry: [-0.02, -0.0185, 0.18], axis: [-0.086, 0.26],
+      on: 'Shoot', reload: 'Reload balls', feed: [-0.0503, 0.0018], entry: [0.03, -0.0185, 0.18], axis: [-0.086, 0.26],
       exitAt: 'Shooter Spin Roller', ride: 0.3, lift: 0.35, arc: 0.2, flight: 1.3, speed: 2.4, gravity: 2.5,
       // Cycle turns the spindexer one way and the transfer arm folds back to let balls past; Shoot turns it the other way
       // (shootTurn) and the arm locks, so the ball rides up it (to rampAt degrees round the spindexer, rising rampRise) into the flywheel
       // with the intake running, an empty pod facing the intake (at, CAD x,y) gets a ball rolled in from the floor
       intake: { rollers: 'rollers', at: [-0.0503, 0.0018, 0], from: -0.5, mouth: -0.2, roll: 0.55, lift: 0.4 },
-      shootTurn: 120, rampAt: 328, rampRise: 0.05, pivot: [0, 0.064, 0.1236], podRadius: 0.08, radius: 0.0635,
+      shootTurn: -120, rampAt: 312, rampRise: 0.05, pivot: [0, 0.064, 0.1236], podRadius: 0.08, radius: 0.0635,
       flap: { within: '00_Spindexer', mesh: /^Opaque\(230,230,230\)/, box: [[0.04, -0.04, 0.11], [0.09, 0, 0.22]],
-              hinge: [0.0655, -0.022, 0.205], axis: [0.6, -0.8, 0], max: 90 } },
+              hinge: [0.0655, -0.022, 0.205], axis: [-0.6, 0.8, 0], max: 90 } },
     // the intake roller's dead axle pin is exported as part of the spinning roller; keep it still
-    still: [{ within: 'Intake Spin A', mesh: /^Chrome$/, box: [[0.225, -0.2, 0.14], [0.25, -0.17, 0.17]] }],
+    // and the flywheel's hex shaft is exported with the flywheel, so keep it still
+    still: [{ within: 'Shooter Spin Flywheel', mesh: /^Chrome$/, box: [[-0.12, -0.093, 0.253], [0.12, -0.079, 0.269]] },
+            { within: 'Intake Spin A', mesh: /^Chrome$/, box: [[0.225, -0.2, 0.14], [0.25, -0.17, 0.17]] }],
     // finishes keyed by Fusion appearance name, matched to the renders
     finishes: [
       { re: /Phenolic/, color: '#c2611f', opacity: 0.55, metalness: 0, roughness: 0.15 },

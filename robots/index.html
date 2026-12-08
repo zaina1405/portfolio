@@ -776,7 +776,9 @@ function stepShots(dt){
       shot.t += dt;
       const T0 = S.ride, T1 = T0 + S.lift, T2 = T1 + S.arc, T3 = T2 + S.flight, t = shot.t, A = S.axis, [px, py] = S.pivot;
       const P = new THREE.Vector3(); let k = 1;
-      if (shot.a0 === undefined) { shot.a0 = Math.atan2(shot.P0.y - py, shot.P0.x - px); shot.a1 = THREE.MathUtils.degToRad(S.rampAt); if (shot.a1 > shot.a0) shot.a1 -= 2 * Math.PI; }
+      if (shot.a0 === undefined) { shot.a0 = Math.atan2(shot.P0.y - py, shot.P0.x - px); shot.a1 = THREE.MathUtils.degToRad(S.rampAt);
+        // ride the way the spindexer turns (shootTurn > 0: clockwise from above, angles falling)
+        const s = S.shootTurn > 0 ? -1 : 1; while (s * (shot.a1 - shot.a0) < 0) shot.a1 += s * 2 * Math.PI; while (s * (shot.a1 - shot.a0) > 2 * Math.PI) shot.a1 -= s * 2 * Math.PI; }
       const rideTo = u => { const a = shot.a0 + (shot.a1 - shot.a0) * u, r = Math.hypot(shot.P0.x - px, shot.P0.y - py); return new THREE.Vector3(px + r * Math.cos(a), py + r * Math.sin(a), shot.P0.z + S.rampRise * u * u); };
       if (t < T0) P.copy(rideTo(t / T0));
       else if (t < T1) { const u = ease((t - T0) / S.lift); P.lerpVectors(rideTo(1), shot.E, u); }
