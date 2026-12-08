@@ -50,7 +50,7 @@ export const robots = {
                   skip: [[[-0.3, 0.28, 0.25], [-0.19, 0.32, 0.42]]], rotate: { axis: 'auto' } },
                 { within: '6632-26-22000A', match: ['occurrence of 24t Aluminum Pulley', 'occurrence of 36t Pocketed Steel Spur Gear', 'occurrence of 12" ThunderHex (1687 in)'], rotate: { axis: 'auto' } },
                 { within: '6632-26-22000A', match: ['occurrence of 2" Solid Urethane Wheel', 'occurrence of 18t Steel Spur Gear', 'occurrence of 12" ThunderHex (16688 in)'], rotate: { axis: 'auto', rate: -2 } }] },
-      { key: 'indexer', on: 'Run indexer', off: 'Stop indexer', spin: 600, at: 3.4,
+      { key: 'indexer', on: 'Run indexer', off: 'Stop indexer', spin: 600, at: 3.4, auto: false,   // runs when you shoot
         parts: [{ within: '6632-26-31000A', match: ['occurrence of 2" Vectored Intake Wheel', 'occurrence of 2" Compliant Wheel', 'occurrence of 3D-Print Adapter'],
                   re: /^occurrence_of_(\d+t_|12"_ThunderHex|12"_Rounded_Hex)/, rotate: { axis: 'auto' } },
                 { within: '6632-26-31000A', match: ['Tube Roller System'], rotate: { axis: 'auto', rate: -1 } },
@@ -63,6 +63,17 @@ export const robots = {
         parts: [{ match: ['occurrence of Tube 1"x1"x12.13"', 'occurrence of Outside Climb Hook Plate', 'occurrence of Inside Climb Hook Plate',
           'occurrence of Wall Climb Hook Spacer', 'occurrence of Middle Climb Hook Spacer', 'Thrifty Telescoping Tube Slider'], slide: { dir: [0, 0, 1], stowed: 0.2413 } }] }
     ],
+    // Fuel (REBUILT's 5.91" yellow foam balls) isn't in the CAD export, so the viewer draws it.
+    // Shoot fires the hopper empty at `rate` balls a second: each ball is pulled past the vectoring wheels (via),
+    // meets the drum at entryAt degrees round its axis (y,z), rides it under the hood and leaves where the hood
+    // rollers (exitAt) are, so the hood angle changes the shot. With the hopper empty the same button reads Intake fuel:
+    // it deploys the intake and runs it until the hopper is full. The indexer only runs while shooting.
+    fuel: { radius: 0.075, color: '#f3c80f', rate: 18, start: 0, shooter: 'shooter', indexer: 'indexer',
+      on: 'Shoot fuel', off: 'Stop shooting', load: 'Intake fuel', loadingLabel: 'Intaking fuel…',
+      hopper: { x: [-0.225, -0.075, 0.075, 0.225], y: [-0.14, -0.29], z: [0.275, 0.425], yRides: [-0.44, -0.59], rides: 'occurrence of Extending Hopper Back Plate' },
+      shoot: { axis: [0.1015, 0.4125], R: 0.12, entryAt: -30, via: [-0.03, 0.29], lanes: [-0.075, 0, 0.075], exitAt: 'occurrence of 2" Solid Urethane Wheel',
+        travel: 0.12, arc: 0.07, flight: 1.0, speed: 4.5, gravity: 4 },
+      intake: { deploy: 'intake', rollers: 'rollers', rate: 7, halfWidth: 0.26, from: -1.05, mouth: -0.7, over: [-0.55, 0.4], roll: 0.55, lift: 0.22, drop: 0.3 } },
     recolor: [
       { match: ['occurrence of Rack'], color: '#151517' },
       { match: ['occurrence of Camera Cover', 'occurrence of Backwards Camera Cover', 'occurrence of Camera Mount'], color: '#e8e8ea' }
@@ -97,8 +108,8 @@ export const robots = {
     // pivots from the Onshape mates (spindexer Revolute 1, hood Revolute 1, -15 to 0 deg); V2 turned the shooter 180 deg
     motions: [
       // rest -12: the CAD has a ball sitting inside the locked transfer arm; 12 degrees on it sits just past the arm, ready to shoot
-      { key: 'spindexer', on: 'Cycle', index: -120, rest: -12, seconds: 0.8, at: 1.2, within: '00_Spindexer',
-        parts: [{ match: ['Rotor'], rotate: { axis: [0, 0, -1], pivot: [0, 0.064, 0.058], stowed: 0 } }] },   // counter-clockwise from above
+      { key: 'spindexer', on: 'Cycle', index: 120, rest: -12, seconds: 0.8, at: 1.2, within: '00_Spindexer',
+        parts: [{ match: ['Rotor'], rotate: { axis: [0, 0, -1], pivot: [0, 0.064, 0.058], stowed: 0 } }] },   // Cycle: clockwise from above
       { key: 'hood', on: 'Lower hood', off: 'Raise hood', seconds: 1.0, within: 'Shooter', start: 1, at: 0,
         parts: [{ match: ['Moving Hood'], rotate: { axis: [-1, 0, 0], pivot: [0, -0.0856, 0.2614], stowed: -15 } },
                 // servo gears driving the 319t hood sector: 319/34 x 15 deg, turning the other way
@@ -107,6 +118,8 @@ export const robots = {
         parts: [{ match: ['Intake Spin', 'Spin 24t'], rotate: { axis: [1, 0, 0] } }] },
       { key: 'shooter', on: 'Spin up shooter', off: 'Stop shooter', spin: 720, at: 0, within: 'Shooter',
         parts: [{ match: ['Shooter Spin Flywheel'], rotate: { axis: [1, 0, 0] } },
+                // the bolts through the flywheel hub are exported with the static shooter, so cut them out by position
+                { within: 'Shooter <1>', carve: { mesh: /^Chrome$/, box: [[-0.06, -0.126, 0.22], [0.06, -0.046, 0.30]] }, rotate: { axis: [1, 0, 0], pivot: [0, -0.086, 0.26] } },
                 { match: ['Shooter Spin Roller'], rotate: { axis: [1, 0, 0], rate: -3 } },
                 { match: ['Spin 30t', 'Spin 45t', 'Spin 15t', 'Spin 32Tooth'], rotate: { axis: 'auto' } }] },
       { key: 'drive', on: 'Drive', off: 'Stop driving', spin: 360, at: 3.2, within: 'Drivetrain Assembly',
@@ -115,13 +128,20 @@ export const robots = {
     // Shoot button (no physics): the ball at `feed` rises to `entry`, rides round the flywheel (axis at y,z = `axis`)
     // and leaves where the hood's rear roller (`exitAt`) is, so raising the hood changes the shot. Times in seconds.
     shoot: { within: 'Rotor', balls: /^Opaque\((145,7,255|0,192,0)\)/, cycle: 'spindexer', flywheel: 'shooter',
-      on: 'Shoot', reload: 'Reload balls', feed: [0.079, 0.0515], entry: [-0.02, -0.0185, 0.18], axis: [-0.086, 0.26],
+      on: 'Shoot', reload: 'Intake balls', loading: 'Sorting…', shootSeconds: 0.3, feed: [-0.0503, 0.0018], entry: [0.03, -0.0185, 0.18], axis: [-0.086, 0.26],
       exitAt: 'Shooter Spin Roller', ride: 0.3, lift: 0.35, arc: 0.2, flight: 1.3, speed: 2.4, gravity: 2.5,
       // Cycle turns the spindexer one way and the transfer arm folds back to let balls past; Shoot turns it the other way
       // (shootTurn) and the arm locks, so the ball rides up it (to rampAt degrees round the spindexer, rising rampRise) into the flywheel
-      shootTurn: 120, rampAt: 328, rampRise: 0.05, pivot: [0, 0.064, 0.1236], podRadius: 0.08, radius: 0.0635,
+      // once all three are fired, Shoot reads Intake balls: the intake rolls a ball into the pod facing it (at, CAD x,y),
+      // then the spindexer cycles the next empty pod round, three times. Mashing Shoot fires the next ones as fast as it turns (shootSeconds)
+      intake: { rollers: 'rollers', at: [-0.0503, 0.0018, 0], from: -0.5, mouth: -0.2, roll: 0.55, lift: 0.4 },
+      shootTurn: -120, rampAt: 312, rampRise: 0.05, pivot: [0, 0.064, 0.1236], podRadius: 0.08, radius: 0.0635,
       flap: { within: '00_Spindexer', mesh: /^Opaque\(230,230,230\)/, box: [[0.04, -0.04, 0.11], [0.09, 0, 0.22]],
-              hinge: [0.0655, -0.022, 0.205], axis: [0.6, -0.8, 0], max: 90 } },
+              hinge: [0.0655, -0.022, 0.205], axis: [-0.6, 0.8, 0], max: 90 } },
+    // the intake roller's dead axle pin is exported as part of the spinning roller; keep it still
+    // and the flywheel's hex shaft is exported with the flywheel, so keep it still
+    still: [{ within: 'Shooter Spin Flywheel', mesh: /^Chrome$/, box: [[-0.12, -0.093, 0.253], [0.12, -0.079, 0.269]] },
+            { within: 'Intake Spin A', mesh: /^Chrome$/, box: [[0.225, -0.2, 0.14], [0.25, -0.17, 0.17]] }],
     // finishes keyed by Fusion appearance name, matched to the renders
     finishes: [
       { re: /Phenolic/, color: '#c2611f', opacity: 0.55, metalness: 0, roughness: 0.15 },
@@ -129,7 +149,8 @@ export const robots = {
       { re: /Anodized|Opaque\((59,97,180|97,122,201)\)/, metalness: 0.75, roughness: 0.3, envMapIntensity: 1.4 },
       { re: /Opaque\(202,209,238\)/, color: '#b8bcc4', metalness: 0.85, roughness: 0.3, envMapIntensity: 1.3 },
       { re: /Polished|Chrome|Steel|Opaque\((135,140,140|154,165,175|165,158,150|198,193,188|165,165,165)\)/, metalness: 0.9, roughness: 0.25, envMapIntensity: 1.3 },
-      { re: /ABS \(White\)|Opaque\((229,234,237|234,234,234|230,230,230)\)/, color: '#eeeeec', metalness: 0, roughness: 0.45 }
+      { re: /ABS \(White\)|Opaque\((229,234,237|234,234,234|230,230,230|255,255,255)\)/, color: '#eeeeec', metalness: 0, roughness: 0.45 },
+      { re: /Opaque\(157,207,237\)/, color: '#9dcfed', metalness: 0, roughness: 0.45 }
     ],
     intro: 'Our rookie FTC robot, designed and built in one semester. Mecanum base, rubber-band ground intake, a colour-sorting spindexer and an adjustable-hood shooter that scores from anywhere on the field.',
     story: ['drivetrain', 'intake', 'spindexer', 'shooter', 'software', 'iteration'],
