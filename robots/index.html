@@ -166,6 +166,8 @@ renderer.shadowMap.autoUpdate = false; // static scene: re-render shadows only w
 stage.appendChild(renderer.domElement);
 
 let dirty = true; // render-on-demand flag
+// shadow map: redrawn only when something moves, and at most ~30 times a second (it re-renders the whole robot)
+let shadowDirty = false, lastShadow = -1e9;
 // Detect software rendering (hardware acceleration off): start in low quality and tell the visitor.
 const gpuName = (() => { const gl = renderer.getContext(); const ext = gl.getExtension('WEBGL_debug_renderer_info'); return ext ? gl.getParameter(ext.UNMASKED_RENDERER_WEBGL) : ''; })();
 const softwareGL = !params.has('clean') && /swiftshader|llvmpipe|software|basic render/i.test(gpuName);
@@ -529,14 +531,15 @@ function stepMotions(dt){
     if (m.spin) {   // continuous: spin up/down smoothly, keep spinning while on
       if (!m.goal && !m.w) continue;
       m.w += (m.goal - m.w) * Math.min(1, dt * 2.5); if (!m.goal && m.w < 0.01) m.w = 0;
-      m.ang = (m.ang + m.spin * m.w * dt) % 36000; poseMotion(m); busy = true; continue;
+      // wheels, rollers and gears turning in place cast the same shadow, so redraw the frame but not the shadow map
+      m.ang = (m.ang + m.spin * m.w * dt) % 36000; poseMotion(m); dirty = true; continue;
     }
     if (m.index) { if (m.t < 1) { m.t = Math.min(1, m.t + dt / (m.dur || m.seconds || 0.8)); poseMotion(m); busy = true; } continue; }
     if (m.t === m.goal) continue;
     m.t = m.goal > m.t ? Math.min(m.goal, m.t + dt / (m.seconds || 1.2)) : Math.max(m.goal, m.t - dt / (m.seconds || 1.2));
     poseMotion(m); busy = true;
   }
-  if (busy) { renderer.shadowMap.needsUpdate = true; dirty = true; }
+  if (busy) { shadowDirty = true; dirty = true; }
   return busy;
 }
 // indexing mechanisms (spindexer) turn by a step per click; a click mid-turn carries on from where it is
@@ -800,7 +803,7 @@ function stepShots(dt){
   }
   for (let i = flying.length - 1; i >= 0; i--) { busy = true; if (flyShot(flying[i], dt)) { flying.splice(i, 1); shootLabel(); } }
   if (stepFlap(dt)) busy = true;
-  if (busy) { renderer.shadowMap.needsUpdate = true; dirty = true; }
+  if (busy) { shadowDirty = true; dirty = true; }
 }
 
 /* ---------- fuel (cfg.fuel) ----------
@@ -931,13 +934,13 @@ function stepFuel(dt){
       }
     }
   }
-  if (busy) { renderer.shadowMap.needsUpdate = true; dirty = true; }
+  if (busy) { shadowDirty = true; dirty = true; }
 }
 
 /* ---------- explode ---------- */
 const tmpA = new THREE.Vector3(), tmpB = new THREE.Vector3();
 function applyExplode(t){
-  renderer.shadowMap.needsUpdate = true; dirty = true;
+  shadowDirty = true; dirty = true;
   for (const s of subs) {
     const parent = s.obj.parent;
     // convert a world-space offset into the parent's local space
@@ -955,7 +958,7 @@ function setGhost(sub, ghost){
     if (ghost) { if (!o.userData.realMat) o.userData.realMat = o.material; o.material = ghostMat; o.castShadow = false; }
     else if (o.userData.realMat) { o.material = o.userData.realMat; o.userData.realMat = null; o.castShadow = !o.material.transparent; }
   });
-  renderer.shadowMap.needsUpdate = true; dirty = true;
+  shadowDirty = true; dirty = true;
 }
 function setGlow(sub, on){
   if (!sub) return;
@@ -1091,21 +1094,33 @@ const invalidate = () => { dirty = true; };
 controls.addEventListener('change', invalidate);
 // stop the idle spin after a few seconds so the GPU can rest
 setTimeout(() => { controls.autoRotate = false; }, 9000);
-// adaptive quality: if the first frames are slow, drop resolution, then shadows
-let frames = 0, acc = 0, tier = 0;
-if (softwareGL) { tier = 2; key.castShadow = false; shadowFloor.visible = false; renderer.shadowMap.enabled = false; }
+// adaptive quality: keep watching the frame rate (not just at load: shooting and spinning cost more than idling),
+// and if it stays slow, step down: sharper-than-screen pixels first, then shadows. Never steps back up, so it can't flicker.
+let frames = 0, acc = 0, tier = 0, slow = 0;
+const steps = [
+  () => renderer.getPixelRatio() > 1.5 && (renderer.setPixelRatio(1.5), renderer.setSize(innerWidth, innerHeight), true),
+  () => renderer.getPixelRatio() > 1 && (renderer.setPixelRatio(1), renderer.setSize(innerWidth, innerHeight), true),
+  () => { key.castShadow = false; shadowFloor.visible = false; renderer.shadowMap.enabled = false; return true; }
+];
+if (softwareGL) { tier = steps.length; key.castShadow = false; shadowFloor.visible = false; renderer.shadowMap.enabled = false; }
 function perf(dt){
-  if (tier >= 2 || dt > 0.5) return;
+  if (tier >= steps.length) return;
+  if (dt >= 0.1) { frames = 0; acc = 0; return; }   // a hitch (tab switch, shader compile), not a frame rate
   frames++; acc += dt;
   if (frames < 45) return;
   const ms = 1000 * acc / frames; frames = 0; acc = 0;
-  if (ms < 24) { tier = 2; return; }               // smooth enough: stop measuring
-  tier++;
-  if (tier === 1) { renderer.setPixelRatio(1); renderer.setSize(innerWidth, innerHeight); }
-  if (tier === 2) { key.castShadow = false; shadowFloor.visible = false; renderer.shadowMap.enabled = false; }
+  if (ms < 24) { slow = 0; return; }
+  if (tier > 0 && ++slow < 2) return;               // after the first step, wait for two slow stretches in a row
+  slow = 0;
+  while (tier < steps.length && !steps[tier++]()) {}
   dirty = true;
 }
-document.addEventListener('visibilitychange', () => { running = !document.hidden; if (running) renderer.setAnimationLoop(tick); else renderer.setAnimationLoop(null); });
+// pause rendering when the tab is hidden, or when this viewer is embedded in the story page and scrolled off screen
+// (browsers don't throttle a same-site iframe that's out of view, so it would keep drawing behind the page)
+let onScreen = true;
+const setLoop = () => { if (running && onScreen) { clock.getDelta(); renderer.setAnimationLoop(tick); } else renderer.setAnimationLoop(null); };
+document.addEventListener('visibilitychange', () => { running = !document.hidden; setLoop(); });
+if (window.parent !== window) new IntersectionObserver(es => { onScreen = es[es.length - 1].isIntersecting; setLoop(); }).observe(document.documentElement);
 const clock = new THREE.Clock();
 function tick(){
   const dt = Math.min(clock.getDelta(), 0.1) * (window.__slow || 1);   // __slow: debug slow-motion
@@ -1118,6 +1133,8 @@ function tick(){
   }
   const moved = controls.update();
   stepMotions(dt); stepShots(dt); stepFuel(dt); stepBlink(clock.elapsedTime);
+  if (shadowDirty && renderer.shadowMap.enabled) { const now = performance.now();
+    if (now - lastShadow > 30) { renderer.shadowMap.needsUpdate = true; shadowDirty = false; lastShadow = now; } else dirty = true; }
   if (moved || fly || dirty) { renderer.render(scene, camera); dirty = false; perf(dt);
     if (params.has('debug')) document.body.dataset.stats = JSON.stringify({ gpu:gpuName, calls:renderer.info.render.calls, tris:renderer.info.render.triangles, tier, pr:renderer.getPixelRatio() }); }
 }
