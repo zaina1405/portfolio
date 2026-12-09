@@ -81,53 +81,51 @@ export const robots = {
     // robot signal light blinks like an enabled robot
     blink: { match: ['occurrence of Robot Signal Light'], color: '#ff7a1a', hz: 1.5 },
     intro: "Team 6632's competition robot for the 2026 FRC season, REBUILT. Our first time doing swerve, custom gearboxes, an all-brushless robot and machining our own parts.",
-    story: ['drivetrain', 'intake', 'indexer', 'hopper', 'shooter', 'climber', 'build'],
+    story: ['drivetrain', 'intake', 'indexer', 'hopper', 'shooter', 'climber', 'manufacturing', 'electrical', 'software'],
     // Optional extras on the story page (story.html). Media paths are relative to `renders` unless they start with / or ../
     //   heroVideo: { video: ['clip.webm', 'clip.mp4'], poster: 'clip.jpg', dim: 0.6 }   looping video behind the hero turntable
     //   on any step: video: 'clip.mp4' (+ poster)                                         a looping clip instead of the still
-    //   on any step: tabs: [...]                                                           a switch under the text, see intake and build
-    //     each tab: { tag, main?, img?, video?, heading?, blurb?, specs? }. main: true shows the step's own render/turntable.
+    //   on any step: tabs: [...]                                                           a switch under the text, see intake, manufacturing and software
+    //     each tab: { tag, main?, img?, video?, heading?, blurb? }. main: true shows the step's own render/turntable.
     //     Tabs with no img/video show a "Render coming soon" card. tabStart picks the tab shown first.
     // `match` = start of the sub-assembly name in the Onshape export
     subsystems: {
-      drivetrain: { match: '6632-26-11000A', img: 'drivetrain.webp', specs: ["Thrifty Swerve", "NEO Vortex drive", "6.75:1 · 15 ft/s", "Pocketed 5000-series plates"], label: 'Drivetrain', blurb: "Swerve this year, and our first time running it. Thrifty Swerve modules with NEO Vortexes on drive and NEO 1.1s on azimuth. I picked a 6.75:1 ratio, which gets us about 15 ft/s while keeping enough torque that we don't get pushed around. The belly pan and brain pan are laser-cut 5000-series aluminium, pocketed very aggressively to save weight, on a frame of 2x1 punched aluminium tube." },
-      bumpers:    { match: '6632-26-12000A', img: 'bumpers.webp', specs: ['Team 6632'], label: 'Bumpers',    blurb: 'Team 6632 competition bumpers.' },
-      intake:     { match: '6632-26-32000A', img: 'intake.webp', specs: ["Slapdown", "Polycarbonate", "Falcon 500 rollers", "Custom 3:1 pivot gearbox"], label: 'Intake',     blurb: "A slapdown intake, mostly for durability and partly because it's simple. It sticks out of the robot, so it's the first thing everyone else hits. That's why it's polycarbonate, which takes impacts instead of bending. The rollers are our custom dead-axle rollers (more on those in the indexer) wrapped in grip tape with 1/2\" of compression, all run by a single Falcon 500. The pivot is chain and sprocket on a jackshaft, driven by a NEO 1.1 through a custom 3:1 gearbox." ,
+      drivetrain: { match: '6632-26-11000A', img: 'drivetrain.webp', label: 'Drivetrain', blurb: "Swerve this year, and our first time running it. Thrifty Swerve modules with NEO Vortexes on drive and NEO 1.1s on azimuth. I picked a 6.75:1 ratio, which gets us about 15 ft/s while keeping enough torque that we don't get pushed around. The belly pan and brain pan are laser-cut 5000-series aluminium, pocketed very aggressively to save weight, on a frame of 2x1 punched aluminium tube." },
+      bumpers:    { match: '6632-26-12000A', img: 'bumpers.webp', label: 'Bumpers',    blurb: 'Team 6632 competition bumpers.' },
+      intake:     { match: '6632-26-32000A', img: 'intake.webp', label: 'Intake',     blurb: "A slapdown intake, mostly for durability and partly because it's simple. It sticks out of the robot, so it's the first thing everyone else hits. That's why it's polycarbonate, which takes impacts instead of bending. The rollers are our custom dead-axle rollers (more on those in the indexer) wrapped in grip tape with 1/2\" of compression, all run by a single Falcon 500. The pivot is chain and sprocket on a jackshaft, driven by a NEO 1.1 through a custom 3:1 gearbox." ,
         // V1 had a bottom kicker roller; V2 (the turntable above) is what we ran. Drop a V1 render in as renders/paperweight/intake-v1.webp
         tabStart: 1, tabsLabel: 'Intake version',
         tabs: [
-          { tag: 'V1', img: null, heading: 'Intake V1', specs: ['Bottom kicker roller', 'Slapdown', 'Polycarbonate'],
+          { tag: 'V1', img: null, heading: 'Intake V1',
             blurb: "Placeholder: what V1 looked like, what the bottom kicker roller was for, and why we took it out (what broke, what got better once it was gone)." },
           { tag: 'V2', main: true }
         ] },
-      indexer:    { match: '6632-26-31000A', img: 'indexer.webp', specs: ["Roller conveyor", "Vectoring wheels", "Falcon 500", "PAHT-CF pulleys · HTD5"], label: 'Indexer',    blurb: "The shooter could fire really fast, so the indexer had to keep up. It's a conveyor of rollers that shoves balls toward the shooter, with two passive wedges and a row of vectoring wheels that line them up for the 2.5-ball-wide drum. It uses the same custom dead-axle rollers as the intake, on thinner polycarb tube, wrapped in hockey tape for grip. Zip ties stir the balls up so they don't just sit there hamster-wheeling. One Falcon 500 runs the whole thing through PAHT-CF pulleys and HTD5 belts." },
-      hopper:     { match: '6632-26-33000A', img: 'hopper.webp', specs: ["Passive", "Polycarbonate + net", "Fits under the trench", "Linked to the intake"], label: 'Hopper',     blurb: "Holding a lot of balls mattered from day one, but we also wanted to fit under the trench, so the storage had to grow out of the robot instead of up. The hopper is polycarbonate with a net on top so game pieces don't go flying. To keep it simple there's no motor. The intake pushes it out at the start of the match, and those weird cutouts on the side are a linkage we designed so it gets pulled back in with the intake." },
-      shooter:    { match: '6632-26-20000', img: 'shooter.webp', specs: ["2.5-wide drum", "4× Kraken X60 · 1:1", "Flywheel weights", "NEO 550 hood · 1500:1"], label: 'Shooter',    blurb: "This was our robot's specialty: a drum shooter as wide as 2.5 game pieces. Four Kraken X60s drive the drum 1:1, so it spins up really fast and doesn't lose RPM when we shoot quickly, and flywheel weights add momentum. An adjustable hood changes the ball's trajectory. It's moved by a NEO 550 through a 1500:1 reduction (yes, fifteen hundred). Rollers at the back of the hood spin the opposite way to kill the backspin that used to send balls flying out." },
-      climber:    { match: '6632-26-34000A', img: 'climber.webp', specs: ['Constant-force springs', 'MAXPlanetary'], label: 'Climber',    blurb: 'Constant-force-spring telescoping climber with hook plates, driven by a MAXPlanetary.' },
+      indexer:    { match: '6632-26-31000A', img: 'indexer.webp', label: 'Indexer',    blurb: "The shooter could fire really fast, so the indexer had to keep up. It's a conveyor of rollers that shoves balls toward the shooter, with two passive wedges and a row of vectoring wheels that line them up for the 2.5-ball-wide drum. It uses the same custom dead-axle rollers as the intake, on thinner polycarb tube, wrapped in hockey tape for grip. Zip ties stir the balls up so they don't just sit there hamster-wheeling. One Falcon 500 runs the whole thing through PAHT-CF pulleys and HTD5 belts." },
+      hopper:     { match: '6632-26-33000A', img: 'hopper.webp', label: 'Hopper',     blurb: "Holding a lot of balls mattered from day one, but we also wanted to fit under the trench, so the storage had to grow out of the robot instead of up. The hopper is polycarbonate with a net on top so game pieces don't go flying. To keep it simple there's no motor. The intake pushes it out at the start of the match, and those weird cutouts on the side are a linkage we designed so it gets pulled back in with the intake." },
+      shooter:    { match: '6632-26-20000', img: 'shooter.webp', label: 'Shooter',    blurb: "This was our robot's specialty: a drum shooter as wide as 2.5 game pieces. Four Kraken X60s drive the drum 1:1, so it spins up really fast and doesn't lose RPM when we shoot quickly, and flywheel weights add momentum. An adjustable hood changes the ball's trajectory. It's moved by a NEO 550 through a 1500:1 reduction (yes, fifteen hundred). Rollers at the back of the hood spin the opposite way to kill the backspin that used to send balls flying out." },
+      climber:    { match: '6632-26-34000A', img: 'climber.webp', label: 'Climber',    blurb: "Fully custom L1 hang that hangs off the side of the tower. The climber hook is machined out of steel plates and uses a telescoping tube powered by a NEO Vortex on a 100:1 MAXPlanetary with a 1:1 brake cartridge." },
     },
     // story-only steps that aren't CAD sub-assemblies
     extraSteps: {
-      // still renders you flip between. Add a tab per topic; img: 'electrical.webp' etc. once the renders exist
-      build: { label: 'Build', tabsLabel: 'Build topic',
+      // still renders you flip between, one tab per topic; img: 'mfg-laser.webp' etc. once the pictures exist
+      manufacturing: { label: 'Manufacturing', tabsLabel: 'Manufacturing topic',
         tabs: [
-          { tag: 'Electrical', heading: 'Electrical', specs: ['Placeholder', 'CAN layout', 'Power distribution'],
-            blurb: 'Placeholder: wiring layout, the electronics board, CAN bus, how we kept it serviceable between matches.' },
-          { tag: 'Manufacturing', heading: 'Manufacturing', specs: ['Placeholder', 'Machined in-house', 'Laser-cut plates'],
-            blurb: 'Placeholder: first year machining our own parts. What we made in-house, on what machines, and what we learned.' }
-        ] }
-    },
-    // Software / features section under the story: text on one side, a video, gif-like loop, image or render on the other.
-    // media: { video: 'clip.mp4', poster: 'clip.jpg' } or { img: 'shot.webp' }. Leave it out for a "Video coming soon" card.
-    features: {
-      kicker: 'Software / Features', title: 'Software',
-      intro: 'Placeholder: one or two lines on the software side of the robot and how it made the drivers\' job easier.',
-      items: [
-        { key: 'shooter-map', label: 'Shooter map', specs: ['Placeholder'], blurb: 'Placeholder: distance to hood angle and flywheel RPM lookup, how it was tuned, how it held up in matches.' },
-        { key: 'x-lock', label: 'Wheel X-lock', specs: ['Placeholder'], blurb: 'Placeholder: swerve modules turn into an X so the robot can\'t be pushed while shooting.' },
-        { key: 'vision', label: 'Vision odometry', specs: ['Placeholder', 'AprilTags'], blurb: 'Placeholder: cameras read AprilTags and correct where the robot thinks it is on the field.' },
-        { key: 'homing', label: 'Subsystem homing', specs: ['Placeholder'], blurb: 'Placeholder: how the hood, intake and climber find their zero on startup so positions stay right all match.' },
-        { key: 'leds', label: 'Indicator LEDs', specs: ['Placeholder'], blurb: 'Placeholder: LED colours that show the robot\'s state (has fuel, aligned, shooter at speed) to the drivers.' }
-      ]
+          { tag: 'Machining', heading: 'Machining', blurb: 'Placeholder: first year machining our own parts. What we made in-house (the steel climber hooks, ...), on what machines, and what we learned.' },
+          { tag: 'Laser cutting', heading: 'Laser cutting', blurb: 'Placeholder: the laser-cut 5000-series belly pan and brain pan, plates and polycarb, and how the pocketing was designed for weight.' },
+          { tag: '3D printing', heading: '3D printing', blurb: 'Placeholder: the PAHT-CF pulleys and other printed parts, which materials went where and why.' },
+          { tag: 'Stub rollers', heading: 'Stub rollers', blurb: 'Placeholder: our custom dead-axle rollers used in the intake and indexer, how they are built and why they beat live axles.' },
+          { tag: 'Gearboxes', heading: 'Gearboxes', blurb: 'Placeholder: the custom gearboxes, like the 3:1 intake pivot and the 1500:1 hood reduction, and how they were designed.' }
+        ] },
+      // the same switch for the code: one tab per feature, each with its own clip (video: 'sw-shooter-map.mp4')
+      software: { label: 'Software', tabsLabel: 'Software feature',
+        tabs: [
+          { soon: 'Video coming soon', tag: 'Shooter map', heading: 'Shooter map', blurb: 'Placeholder: distance to hood angle and flywheel RPM lookup, how it was tuned, how it held up in matches.' },
+          { soon: 'Video coming soon', tag: 'X-lock', heading: 'Wheel X-lock', blurb: "Placeholder: swerve modules turn into an X so the robot can't be pushed while shooting." },
+          { soon: 'Video coming soon', tag: 'Vision', heading: 'Vision odometry', blurb: 'Placeholder: cameras read AprilTags and correct where the robot thinks it is on the field.' },
+          { soon: 'Video coming soon', tag: 'Homing', heading: 'Subsystem homing', blurb: 'Placeholder: how the hood, intake and climber find their zero on startup so positions stay right all match.' },
+          { soon: 'Video coming soon', tag: 'LEDs', heading: 'Indicator LEDs', blurb: "Placeholder: LED colours that show the robot's state (has fuel, aligned, shooter at speed) to the drivers." }
+        ] },
+      electrical: { label: 'Electrical', blurb: 'Placeholder: wiring layout, the electronics board, CAN bus, how we kept it serviceable between matches.' }
     }
   },
   ftc: {
@@ -190,18 +188,24 @@ export const robots = {
       { re: /Opaque\(157,207,237\)/, color: '#9dcfed', metalness: 0, roughness: 0.45 }
     ],
     intro: 'Our rookie FTC robot, designed and built in one semester. Mecanum base, rubber-band ground intake, a colour-sorting spindexer and an adjustable-hood shooter that scores from anywhere on the field.',
-    story: ['drivetrain', 'intake', 'spindexer', 'shooter', 'software', 'iteration'],
+    story: ['drivetrain', 'intake', 'spindexer', 'shooter', 'manufacturing', 'software', 'iteration'],
     // text from the team's engineering portfolio
     subsystems: {
-      drivetrain: { label: 'Drivetrain', specs: ['Mecanum', '435 RPM goBILDA', '3D-printed index plates'], blurb: 'Mecanum so we can strafe and turn while lining up the ground intake, and it resists being pushed better than omni. Backing into game pieces vectored them away from the intake, so we printed index plates that steer them back in.' },
-      intake:     { label: 'Intake', specs: ['~1200 RPM', 'Rubber-band rollers', 'HTD belts'], blurb: 'A ground intake from day one, geared up from 435 to about 1200 RPM. Rubber bands on printed hubs stretch at speed and grip the ball better than rollers, and a second set of compliant wheels hands it off to the spindexer.' },
-      spindexer:  { match: '00_Spindexer', label: 'Spindexer', specs: ['6× REV Color Sensor V3', 'PETG noodles', '435 RPM'], blurb: 'Sorts by colour and indexes into the shooter in one mechanism. The thin "noodles" kept breaking and catching in the balls, so we iterated the geometry and reprinted in PETG at higher infill.' },
-      shooter:    { label: 'Shooter', specs: ['6000 RPM flywheel', 'Servo-driven hood', 'Rear backspin roller'], blurb: 'An adjustable hood lets us score from different distances. A rear roller and foil-taped hood cut the backspin that bounced balls out, and swappable back blocks made compression quick to tune.' },
-      software:   { label: 'Software & sensors', specs: ['Custom sort algorithm', 'AprilTag pose correction', 'Webcam'], blurb: 'Colour sensors track what is in each pod, and our sort algorithm lines up the Motif pattern on its own so the driver can just drive. A webcam reads the Motif and uses AprilTags to correct odometry drift.' }
+      drivetrain: { label: 'Drivetrain', blurb: 'Mecanum so we can strafe and turn while lining up the ground intake, and it resists being pushed better than omni. Backing into game pieces vectored them away from the intake, so we printed index plates that steer them back in.' },
+      intake:     { label: 'Intake', blurb: 'A ground intake from day one, geared up from 435 to about 1200 RPM. Rubber bands on printed hubs stretch at speed and grip the ball better than rollers, and a second set of compliant wheels hands it off to the spindexer.' },
+      spindexer:  { match: '00_Spindexer', label: 'Spindexer', blurb: 'Sorts by colour and indexes into the shooter in one mechanism. The thin "noodles" kept breaking and catching in the balls, so we iterated the geometry and reprinted in PETG at higher infill.' },
+      shooter:    { label: 'Shooter', blurb: 'An adjustable hood lets us score from different distances. A rear roller and foil-taped hood cut the backspin that bounced balls out, and swappable back blocks made compression quick to tune.' },
     },
     // story-only steps that aren't CAD sub-assemblies
     extraSteps: {
-      iteration:  { label: 'V1 → V2', specs: ['Flipped intake'], blurb: 'Placeholder: why the team flipped the intake between versions, and what it fixed.' }
+      manufacturing: { label: 'Manufacturing', blurb: 'Placeholder: everything on Ornamental is either 3D printed or COTS parts cut by hand. What we printed, in what materials, and how we cut and fit the rest.' },
+      // Odometry and Sort: write these up, and add a clip per tab (video: 'sw-odometry.mp4')
+      software: { label: 'Software', tabsLabel: 'Software feature',
+        tabs: [
+          { soon: 'Video coming soon', tag: 'Odometry', heading: 'Odometry', blurb: 'Placeholder: how the robot tracks where it is, and how the webcam reads AprilTags to correct odometry drift.' },
+          { soon: 'Video coming soon', tag: 'Sort', heading: 'Sort', blurb: 'Placeholder: colour sensors track what is in each pod, and the sort algorithm lines up the Motif pattern on its own so the driver can just drive.' }
+        ] },
+      iteration:  { label: 'V1 → V2', blurb: 'Placeholder: why the team flipped the intake between versions, and what it fixed.' }
     }
   }
 };
