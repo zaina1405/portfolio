@@ -1,0 +1,10 @@
+{
+  "rewrites": [
+    { "source": "/robots/:robot(frc|ftc)", "destination": "/robots/story.html" },
+    { "source": "/robots/:robot(frc|ftc)/3d", "destination": "/robots/index.html" }
+  ],
+  "redirects": [
+    { "source": "/robots/:robot(frc|ftc)/", "destination": "/robots/:robot", "permanent": false },
+    { "source": "/robots/:robot(frc|ftc)/3d/", "destination": "/robots/:robot/3d", "permanent": false }
+  ]
+}

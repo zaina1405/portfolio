@@ -1,6 +1,7 @@
 # Robot CAD viewer
 
-`robots/index.html?robot=frc` (or `ftc`) shows an interactive 3D model.
+`/robots/frc` (or `/robots/ftc`) is the robot page; `/robots/frc/3d` is the interactive 3D model
+(clean links come from `vercel.json`; `story.html?robot=frc` and `index.html?robot=frc` still work).
 Deep links: `?robot=frc&part=intake&explode=0.5`.
 
 ## Adding a real model
