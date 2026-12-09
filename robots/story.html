@@ -53,7 +53,7 @@
   .stage figure.on { opacity:1; transform:none; }
   .stage figure { pointer-events:none; }
   .stage figure.on { pointer-events:auto; }
-  .stage figure canvas { width:auto; height:auto; max-width:calc(100% - 14vw); max-height:calc(100% - 40vh); margin-bottom:12vh; /* never upscaled past the render's own pixels */ mix-blend-mode:lighten; cursor:grab; touch-action:pan-y; transition:transform .45s cubic-bezier(.2,.7,.2,1); }
+  .stage figure canvas { width:auto; height:auto; max-width:calc(100% - 14vw); max-height:calc(100% - 40vh); margin-bottom:12vh; /* never upscaled past the render's own pixels */ cursor:grab; touch-action:pan-y; transition:transform .45s cubic-bezier(.2,.7,.2,1); }
   .stage figure.zoom canvas { transform:scale(1.7); }
   /* hint and zoom sit together bottom-right, clear of the subsystem rail on the left */
   .stage .fbar { position:absolute; left:25%; right:3vw; bottom:17vh; z-index:2; display:flex; justify-content:flex-end; align-items:center; gap:16px; }
@@ -190,8 +190,7 @@
 
 <section class="end" id="explore">
   <div class="end-head">
-    <div><h2 class="display">Take it apart.</h2></div>
-    <p>Drag to rotate, click a subsystem to isolate it, and use the slider to explode the robot.</p>
+    <div><h2 class="display">Try it in 3D.</h2></div>
   </div>
   <div class="viewer" id="viewerBox"><div class="mono vload">3D model loads when you get here</div></div>
   <div style="display:flex; gap:12px; flex-wrap:wrap; justify-content:center; margin-top:28px">
@@ -203,7 +202,8 @@
 <script src="../js/bg-video.js"></script>
 <script type="module">
 import { robots } from './robots.js';
-const id = new URLSearchParams(location.search).get('robot');
+// /robots/frc (clean link) or story.html?robot=frc
+const id = new URLSearchParams(location.search).get('robot') || (location.pathname.match(/\/robots\/(frc|ftc)(?:\/|$)/) || [])[1];
 const cfg = robots[id] || robots.frc;
 const robotId = robots[id] ? id : 'frc';
 document.body.classList.add(robotId);
@@ -225,60 +225,145 @@ const spin = cfg.spin, pad = (n, w) => String(n).padStart(w, '0');
 const spinUrl = name => (r, k) => dir + spin.dir + name + '/r' + pad(r, 2) + '-' + k + '.webp';
 
 // A turntable made of real renders: one ring of frames per camera height, lowest first.
-// Drag sideways to spin, up/down (mouse) to move between heights. Each position shows one real
-// frame (blending ghosts); when you let go it eases onto the nearest ring.
+// Drag sideways to spin, up/down (mouse) to move between heights. While you drag it shows one real
+// frame at a time; the idle spin cross-fades between neighbouring frames so it turns smoothly.
+//
+// Speed: frames are cut out of their sheet once, off the main thread, into their own ImageBitmaps,
+// sized to what the screen can show, so drawing one is a cheap copy. (Drawing straight from the
+// 4608x2160 sheets made the browser decode and upload ~40 MB images mid-spin: the freezes and flicker.)
+// Sheets are decoded one at a time, always the one you are looking at first, so tilting up and down
+// shows the new height as soon as that one sheet is ready instead of queueing whole rings behind it.
+// Decoded frames are capped (oldest sheets of other heights go first); downloaded files are kept.
 const spins = [];
+if (/debug/.test(location.search)) window.__spins = spins;
+const frac = a => ((a % 1) + 1) % 1;
+const canTilt = matchMedia('(pointer: fine)').matches && !(navigator.connection && navigator.connection.saveData);
 function turntable(canvas, counts, url, o = {}) {
-  const ctx = canvas.getContext('2d'); ctx.imageSmoothingQuality = 'high'; const max = counts.length - 1;
-  const t = { rings: counts.map(n => ({ n, frames: Array(n).fill(null) })), ang: o.angle || 0, extra: 0,
-    tilt: o.start ?? (max >> 1), vel: 0, need: true, active: !o.lazy, touched: false, dragging: false, shown: null, started: false };
-  t.gen = 0;
-  // Only the ring you are on and its neighbours are kept decoded. Holding every height at once is
-  // gigabytes of pixels; the browser then throws frames away and re-decodes them mid-spin (stutter).
-  const ring = r => { const rg = t.rings[r]; if (rg.loading) return; rg.loading = true; const n = rg.n, gen = t.gen; rg.ims = [];
-    for (let k = 0; k * 12 < n; k++) {
-      const im = new Image(); im.decoding = 'async'; rg.ims.push(im);
-      im.onload = () => { if (gen !== t.gen || !rg.loading) return;
-        // decode off the main thread before the frames become drawable
-        im.decode().catch(() => {}).then(() => { if (gen !== t.gen || !rg.loading) return;
-          const w = im.naturalWidth / 4, h = im.naturalHeight / 3;
-          if (!t.sized) { t.sized = true; canvas.width = w; canvas.height = h; ctx.imageSmoothingQuality = 'high'; t.shown = null; }
-          for (let p = 0; p < 12 && k * 12 + p < n; p++) rg.frames[k * 12 + p] = { im, x: (p % 4) * w, y: (p >> 2) * h, w, h };
-          t.need = true; }); };
-      im.src = url(r, k); } };
-  const drop = r => { const rg = t.rings[r]; if (!rg.loading) return; rg.loading = false; rg.frames.fill(null); (rg.ims || []).forEach(im => { im.onload = null; im.src = ''; }); rg.ims = null; };
-  t.near = () => { if (!t.started) return; const c = Math.round(t.tilt);
-    t.rings.forEach((_, r) => { if (Math.abs(r - c) <= 1) ring(r); else if (Math.abs(r - t.tilt) > 1.6) drop(r); }); };
-  t.load = () => { if (t.started) return; t.started = true; ring(Math.round(t.tilt));
-    const gen = t.gen; setTimeout(() => { if (gen === t.gen) t.near(); }, 1200); };
-  // free the decoded frames when this turntable is off screen
-  t.unload = () => { if (!t.started) return; t.started = false; t.gen++; t.shown = null;
-    t.rings.forEach((_, r) => drop(r)); };
-  // nearest loaded frame to a fractional position in a ring
+  const ctx = canvas.getContext('2d'); const max = counts.length - 1;
+  const t = { rings: counts.map(n => ({ n, files: [], frames: Array(n).fill(null), st: Array(Math.ceil(n / 12)).fill(0), used: [] })),
+    ang: o.angle || 0, extra: 0, tilt: o.start ?? (max >> 1), vel: 0, need: true, active: !o.lazy, touched: false, dragging: false,
+    shown: null, shownRing: -1, key: '', started: false, gen: 0, busy: false, count: 0, prefetched: false };
+  const budget = canTilt ? 120 : 72;   // decoded frames kept at once (a hero ring is 36-72)
+  let fw = 0, fh = 0;   // one frame's size in the sheet (sheets are 4 across, 3 down)
+  // o.strips: tilt previews, one file per angle (36 round) holding every height at half size in one column.
+  // Tilting then needs one small decode for all heights; the full-size frame replaces it once its sheet is decoded.
+  const S = o.strips ? { n: 36, bm: new Map(), busy: false } : null;
+  const stripAt = () => Math.round(frac(t.ang + t.extra) * S.n) % S.n;
+  const needStrip = () => { if (!S || !t.tilted || S.busy || !t.started || S.bm.has(stripAt())) return;
+    const a = stripAt(), gen = t.gen; S.busy = true;
+    fetch(o.strips(a)).then(r => { if (!r.ok) throw 0; return r.blob(); }).then(b => createImageBitmap(b))
+      .then(bm => { if (gen !== t.gen) { bm.close(); return; } S.bm.set(a, bm);
+        for (const [k, v] of S.bm) if (S.bm.size > 3 && k !== a) { v.close(); S.bm.delete(k); }   // keep the last 3
+        t.need = true; t.key = ''; })
+      .catch(() => {}).finally(() => { if (gen === t.gen) { S.busy = false; needStrip(); } }); };
+  // a scratch canvas for cross-fades: the two frames are mixed exactly there ('lighter' adds them)
+  const mix = document.createElement('canvas'), mctx = mix.getContext('2d');
+  // the downloaded sheet (compressed, small) for ring r, sheet k
+  const file = (r, k) => { const rg = t.rings[r]; return rg.files[k] || (rg.files[k] = fetch(url(r, k)).then(res => { if (!res.ok) throw new Error(res.status); return res.blob(); })
+    .catch(e => { rg.files[k] = null; throw e; })); };
+  // frames are stored at the size they are shown at (x2 for retina, x zoom), never bigger than the render
+  const scale = () => { const css = canvas.clientWidth * (o.zoom || 1); if (!css || !fw) return 1;
+    const s = css * Math.min(devicePixelRatio || 1, 2) / fw; return s > 0.85 ? 1 : s; };
+  const sheetAt = r => Math.floor(frac(t.ang + t.extra) * t.rings[r].n / 12) % t.rings[r].st.length;
+  // the next sheet to decode: the ring you're on, starting where you're looking, working outwards
+  const nextJob = () => { const r = Math.round(t.tilt), rg = t.rings[r], S = rg.st.length, at = sheetAt(r);
+    for (let d = 0; d <= S >> 1; d++) for (const k of [at + d, at - d]) { const m = ((k % S) + S) % S; if (!rg.st[m]) return [r, m]; }
+    return null; };
+  const freeSheet = (r, k) => { const rg = t.rings[r];
+    if (rg.st[k] === 2) for (let p = k * 12; p < Math.min(rg.n, k * 12 + 12); p++) if (rg.frames[p]) { rg.frames[p].close(); rg.frames[p] = null; t.count--; }
+    rg.st[k] = 0; };
+  const evict = () => { const c = Math.round(t.tilt);
+    while (t.count > budget) { let best = null;
+      t.rings.forEach((rg, r) => { if (r === c) return; rg.st.forEach((s, k) => { if (s === 2 && (!best || rg.used[k] < best[2])) best = [r, k, rg.used[k]]; }); });
+      if (!best) return; freeSheet(best[0], best[1]); } };
+  const pump = () => { if (t.busy || !t.started) return; const job = nextJob(); if (!job) { prefetch(); return; }
+    const [r, k] = job, rg = t.rings[r], gen = t.gen; rg.st[k] = 1; t.busy = true;
+    const live = () => gen === t.gen && rg.st[k] === 1;
+    (async () => {
+      try {
+        const sheet = await createImageBitmap(await file(r, k));
+        if (!live()) { sheet.close(); return; }
+        if (!fw) { fw = sheet.width / 4; fh = sheet.height / 3; canvas.width = mix.width = fw; canvas.height = mix.height = fh; t.shown = null; t.key = ''; }
+        const s = scale(), opt = s < 1 ? { resizeWidth: Math.round(fw * s), resizeHeight: Math.round(fh * s), resizeQuality: 'high' } : undefined, cuts = [];
+        for (let p = 0; p < 12 && k * 12 + p < rg.n; p++) { const x = (p % 4) * fw, y = (p >> 2) * fh;
+          cuts.push(createImageBitmap(sheet, x, y, fw, fh, opt).catch(() => createImageBitmap(sheet, x, y, fw, fh)).catch(() => null)); }
+        const bms = await Promise.all(cuts); sheet.close();
+        if (!live()) { bms.forEach(b => b && b.close()); return; }
+        bms.forEach((b, p) => { if (b) { rg.frames[k * 12 + p] = b; t.count++; } });
+        rg.st[k] = 2; rg.used[k] = performance.now(); t.need = true; t.key = ''; evict();
+      } catch { if (gen === t.gen && rg.st[k] === 1) rg.st[k] = 3; }   // missing sheet: skip it
+      finally { if (gen === t.gen) { t.busy = false; pump(); } }
+    })(); };
+  // once you start tilting, download every height in the background (nearest first) so tilting never waits on the network
+  const prefetch = () => { if (t.prefetched || !canTilt || !t.tilted) return; t.prefetched = true; const c = Math.round(t.tilt), q = [];
+    t.rings.forEach((rg, r) => rg.st.forEach((_, k) => q.push([Math.abs(r - c), r, k]))); q.sort((a, b) => a[0] - b[0]);
+    const go = () => { const j = q.shift(); if (j) file(j[1], j[2]).catch(() => {}).then(go); }; go(); go(); go(); };
+  t.near = () => { if (!t.started) return; t.key = ''; pump(); needStrip(); prefetch(); };
+  t.load = () => { if (t.started) return; t.started = true; t.busy = false; pump();
+    // the heights either side are fetched early so the first tilt is quick
+    const gen = t.gen; if (canTilt) setTimeout(() => { if (gen !== t.gen) return; const c = Math.round(t.tilt);
+      for (const r of [c - 1, c + 1]) if (t.rings[r]) t.rings[r].st.forEach((_, k) => file(r, k).catch(() => {})); }, 1200); };
+  // free the decoded frames when this turntable is off screen (the small downloaded files stay)
+  t.unload = () => { if (!t.started) return; t.started = false; t.gen++; t.busy = false; t.shown = null; t.shownRing = -1; t.key = '';
+    t.rings.forEach((rg, r) => rg.st.forEach((_, k) => freeSheet(r, k)));
+    if (S) { S.busy = false; S.bm.forEach(b => b.close()); S.bm.clear(); } };
+  // nearest decoded frame to a fractional position in a ring
   const pick = (rg, f) => { const n = rg.n, c = Math.round(f); for (let d = 0; d <= Math.min(3, n / 2); d++) { const x = rg.frames[((c - d) % n + n) % n]; if (x) return x; const y = rg.frames[(c + d) % n]; if (y) return y; } return null; };
-  t.draw = () => { const rg = t.rings[Math.round(t.tilt)], a = t.ang + t.extra, im = pick(rg, (((a % 1) + 1) % 1) * rg.n) || (t.shown ? null : rg.frames.find(Boolean));
-    if (!im || im === t.shown) return; t.shown = im; ctx.clearRect(0, 0, canvas.width, canvas.height); ctx.drawImage(im.im, im.x, im.y, im.w, im.h, 0, 0, canvas.width, canvas.height); };
+  // o.bg: paint the page colour into the canvas and lighten the render over it, so the canvas is an
+  // opaque box of exactly the page colour (black-background renders then match the page everywhere,
+  // even mid-fade, when a CSS blend mode would only see the fading layer)
+  const paint = (src, sr) => { if (o.bg) { ctx.globalCompositeOperation = 'source-over'; ctx.fillStyle = o.bg; ctx.fillRect(0, 0, canvas.width, canvas.height); ctx.globalCompositeOperation = 'lighten'; }
+    else ctx.clearRect(0, 0, canvas.width, canvas.height);
+    if (sr) ctx.drawImage(src, ...sr, 0, 0, canvas.width, canvas.height); else ctx.drawImage(src, 0, 0, canvas.width, canvas.height);
+    ctx.globalCompositeOperation = 'source-over'; };
+  t.draw = smooth => { const r = Math.round(t.tilt), rg = t.rings[r], p = frac(t.ang + t.extra) * rg.n;
+    if (smooth) {   // cross-fade the two frames either side of where the spin is
+      const i0 = Math.floor(p) % rg.n, f = p - Math.floor(p), A = rg.frames[i0], B = rg.frames[(i0 + 1) % rg.n];
+      if (A && B) { const key = r + ':' + i0 + ':' + Math.round(f * 64); if (key === t.key) return; t.key = key; t.shown = A; t.shownRing = r;
+        rg.used[i0 / 12 | 0] = performance.now();
+        mctx.globalCompositeOperation = 'source-over'; mctx.clearRect(0, 0, mix.width, mix.height);
+        mctx.globalAlpha = 1 - f; mctx.drawImage(A, 0, 0, mix.width, mix.height);
+        mctx.globalCompositeOperation = 'lighter'; mctx.globalAlpha = f; mctx.drawImage(B, 0, 0, mix.width, mix.height);
+        mctx.globalAlpha = 1; mctx.globalCompositeOperation = 'source-over';
+        paint(mix); return; }
+    }
+    // this height's exact frame; else its tilt preview; else the nearest decoded frame
+    const exact = rg.frames[Math.round(p) % rg.n];
+    if (!exact && S && S.bm.has(stripAt())) { const bm = S.bm.get(stripAt()), h = bm.height / t.rings.length, key = 's' + r + ':' + stripAt();
+      if (key === t.key) return; t.key = key; t.shown = null; t.shownRing = r; paint(bm, [0, r * h, bm.width, h]); return; }
+    let im = exact || pick(rg, p), ri = r;
+    // new height still decoding: keep turning the one you came from so the picture never blanks or sticks
+    if (!im && t.shownRing >= 0 && t.shownRing !== r) { const pr = t.rings[t.shownRing]; im = pick(pr, frac(t.ang + t.extra) * pr.n); ri = t.shownRing; }
+    if (!im && !t.shown) { im = rg.frames.find(Boolean); ri = r; }
+    if (!im || (im === t.shown && !t.key)) return; t.shown = im; t.shownRing = ri; t.key = '';
+    paint(im); };
   let last = null;
   canvas.addEventListener('pointerdown', e => { t.dragging = t.touched = true; last = e; t.vel = 0; canvas.setPointerCapture(e.pointerId); canvas.classList.add('drag'); if (o.onGrab) o.onGrab(); });
   canvas.addEventListener('pointermove', e => { if (!t.dragging) return;
     const dx = e.clientX - last.clientX, dy = e.clientY - last.clientY, d = dx / canvas.clientWidth * 0.9;
     t.ang += d; t.vel = d;
-    if (e.pointerType === 'mouse') { const r0 = Math.round(t.tilt); t.tilt = Math.min(max, Math.max(0, t.tilt + dy / canvas.clientHeight * Math.max(2.2, max * 1.2))); if (Math.round(t.tilt) !== r0) t.near(); }
+    if (e.pointerType === 'mouse') { const r0 = Math.round(t.tilt); t.tilt = Math.min(max, Math.max(0, t.tilt + dy / canvas.clientHeight * Math.max(2.2, max * 0.9)));
+      if (Math.round(t.tilt) !== r0) { t.tilted = true; t.near(); } }
+    if (t.tilted) needStrip();
     last = e; t.need = true; });
   const up = () => { t.dragging = false; t.lastUp = performance.now(); canvas.classList.remove('drag'); };
   canvas.addEventListener('pointerup', up); canvas.addEventListener('pointercancel', up);
   if (!o.lazy) t.load();
   spins.push(t); return t;
 }
-(function loop(){
+let lastT = performance.now();
+(function loop(now){
+  const dt = Math.min(0.1, Math.max(0, ((now ?? performance.now()) - lastT) / 1000)); lastT = now ?? performance.now();
   for (const t of spins) { if (!t.active) continue;
+    let smooth = false;
     if (!t.dragging) {
       if (Math.abs(t.vel) > 1e-4) { t.ang += t.vel; t.vel *= 0.92; t.need = true; }
-      else if (!reduce && (!t.touched || performance.now() - t.lastUp > 3000)) { t.drift = Math.min(1, (t.drift || 0) + 0.02); t.ang += 0.0008 * t.drift; t.need = true; } // idle spin, back 3 s after a drag
+      // idle spin (back 3 s after a drag): time-based, so it turns at the same speed on any screen refresh rate
+      else if (!reduce && (!t.touched || performance.now() - t.lastUp > 3000)) { t.drift = Math.min(1, (t.drift || 0) + dt * 1.2); t.ang += 0.048 * t.drift * dt; t.need = true; smooth = true; }
       else t.drift = 0;
       const tr = Math.round(t.tilt); if (Math.abs(t.tilt - tr) > 1e-3) { t.tilt += (tr - t.tilt) * 0.2; t.need = true; }
     }
-    if (t.need) { t.need = false; t.draw(); }
+    if (t.need) { t.need = false; t.draw(smooth); }
   }
   requestAnimationFrame(loop);
 })();
@@ -286,7 +371,7 @@ function turntable(canvas, counts, url, o = {}) {
 const hint = document.getElementById('hint');
 
 let heroT = null;
-if (spin && spin.hero) heroT = turntable(hero, spin.hero, spinUrl('hero'), { start: spin.start, onGrab: () => { hint.style.opacity = 0; } });
+if (spin && spin.hero) heroT = turntable(hero, spin.hero, spinUrl('hero'), { start: spin.start, strips: a => dir + spin.dir + 'hero/tilt/a' + pad(a, 2) + '.webp', onGrab: () => { hint.style.opacity = 0; } });
 if (heroT) new IntersectionObserver(es => { const on = es[0].isIntersecting; heroT.active = on;
   if (on) { heroT.load(); heroT.need = true; } else heroT.unload(); }, { rootMargin:'300px 0px' }).observe(document.querySelector('.hero'));
 else {
@@ -300,7 +385,7 @@ else {
     hctx.fillStyle = '#7d7d86'; hctx.font = '500 22px "JetBrains Mono", monospace'; hctx.textAlign = 'center'; hctx.fillText('RENDERS COMING SOON', 640, 448);
   }
 }
-document.getElementById('end3d').href = 'index.html?robot=' + robotId;
+document.getElementById('end3d').href = '/robots/' + robotId + '/3d';
 // embedded viewer: only load the 3D model when the visitor gets close, so the story stays light
 const box = document.getElementById('viewerBox');
 new IntersectionObserver((es, obs) => { if (es[0].isIntersecting) { obs.disconnect();
@@ -386,7 +471,7 @@ keys.forEach((k, i) => {
     cv.addEventListener('pointermove', e => { if (!fig.classList.contains('zoom') || e.buttons) return; const r = fig.getBoundingClientRect();
       cv.style.transformOrigin = `${(e.clientX - r.left) / r.width * 100}% ${(e.clientY - r.top) / r.height * 100}%`; });
     const c = fig.querySelector('canvas'); c.setAttribute('aria-label', s.label);
-    subT[i] = turntable(c, Array(n3d).fill(36), spinUrl(k), { lazy: true, onGrab: () => { fig.querySelector('.fhint').style.opacity = 0; } });
+    subT[i] = turntable(c, Array(n3d).fill(36), spinUrl(k), { lazy: true, zoom: 1.7, bg: getComputedStyle(document.documentElement).getPropertyValue('--bg').trim() || '#080809', onGrab: () => { fig.querySelector('.fhint').style.opacity = 0; } });
   } else fig.innerHTML = cfg.renders && s.img
     ? `<img src="${dir + s.img}" alt="${s.label}" ${i > 1 ? 'loading="lazy"' : ''}>`
     : `<div class="ph"><div><span class="mono">Render coming soon</span><b></b></div></div>`;

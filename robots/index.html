@@ -2,6 +2,8 @@
 <html lang="en">
 <head>
 <meta charset="utf-8">
+<!-- served at /robots/frc/3d too (vercel.json), so resolve every relative path from /robots/ -->
+<base href="/robots/">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>Robot Viewer — Zain Ali</title>
 <link rel="preconnect" href="https://fonts.googleapis.com">
@@ -29,7 +31,7 @@
   .title h1 { margin:6px 0 0; font-weight:800; text-transform:uppercase; font-size:clamp(3rem,11vw,9rem); line-height:.86; letter-spacing:-.035em; }
   .title .row { display:flex; gap:22px; flex-wrap:wrap; }
 
-  aside { position:fixed; top:84px; right:28px; width:300px; z-index:5; display:flex; flex-direction:column; gap:14px; max-height:calc(100vh - 100px); overflow-y:auto; scrollbar-width:thin; }
+  aside { position:fixed; top:84px; left:28px; width:300px; z-index:5; display:flex; flex-direction:column; gap:14px; max-height:calc(100vh - 84px - clamp(150px,22vh,240px)); overflow-y:auto; scrollbar-width:thin; }
   .panel { background:rgba(10,10,12,.72); backdrop-filter:blur(12px); border:1px solid var(--line); padding:16px; }
   .subs { list-style:none; margin:10px 0 0; padding:0; display:flex; flex-direction:column; }
   .subs button { all:unset; box-sizing:border-box; width:100%; display:flex; justify-content:space-between; align-items:center; padding:10px 0; border-top:1px solid var(--line); cursor:pointer; font-weight:500; font-size:.95rem; color:var(--dim); transition:color .2s; }
@@ -40,6 +42,7 @@
   #detail h2 { margin:8px 0 6px; font-size:1.4rem; font-weight:700; text-transform:uppercase; letter-spacing:-.01em; }
   #detail p { margin:0; color:#c9c9cf; line-height:1.5; font-size:.92rem; }
   #detail[hidden] { display:none; }
+  #detail .reset { display:block; margin-top:14px; }
   .slider { display:flex; flex-direction:column; gap:10px; }
   input[type=range] { width:100%; accent-color:var(--accent); }
   .reset { all:unset; cursor:pointer; text-align:center; border:1px solid var(--line); padding:8px; font-family:'JetBrains Mono',monospace; font-size:.7rem; letter-spacing:.12em; text-transform:uppercase; }
@@ -49,8 +52,8 @@
   #loader.done { opacity:0; pointer-events:none; }
   #loader .bar { width:200px; height:1px; background:var(--line); margin-top:14px; position:relative; overflow:hidden; }
   #loader .bar i { position:absolute; inset:0; width:0; background:var(--accent); transition:width .2s; }
-  /* mechanisms live on the left so the right-hand panel never has to scroll on short screens */
-  #motion { position:fixed; top:84px; left:28px; width:200px; z-index:5; }
+  /* mechanisms on the right, where people look first; subsystems on the left above the robot's name */
+  #motion { position:fixed; top:84px; right:28px; width:220px; z-index:5; }
   #motion[hidden] { display:none; }
   #motionBtns { display:flex; flex-direction:column; gap:8px; }
   .hint { line-height:1.8; font-size:.64rem; padding:0 2px; }
@@ -72,13 +75,13 @@
     header { padding:16px 20px; }
   }
   body.embed header, body.embed .title { display:none !important; }
-  body.embed aside { top:16px; right:16px; width:260px; max-height:calc(100vh - 32px); gap:10px; }
+  body.embed aside { top:16px; left:16px; width:260px; max-height:calc(100vh - 32px); gap:10px; }
   body.embed .panel { padding:12px 14px; }
-  body.embed #motion { top:16px; left:16px; width:180px; }
+  body.embed #motion { top:16px; right:16px; width:200px; }
   body.embed .subs button { padding-top:6px; padding-bottom:6px; }
   body.embed #zoomHint { display:block; }
-  #zoomHint { display:none; position:fixed; left:16px; bottom:16px; z-index:5; }
-  @media (max-width:760px){ body.embed aside { top:auto; right:0; width:auto; max-height:34vh; } body.embed #motion { top:auto; bottom:34vh; left:0; width:auto; } body.embed #zoomHint { display:none; } }
+  #zoomHint { display:none; position:fixed; right:16px; bottom:16px; z-index:5; }
+  @media (max-width:760px){ body.embed aside { top:auto; left:0; right:0; width:auto; max-height:34vh; } body.embed #motion { top:auto; bottom:34vh; left:0; right:0; width:auto; } body.embed #zoomHint { display:none; } }
   body.clean header, body.clean aside, body.clean #motion, body.clean .title, body.clean #loader { display:none !important; }
 </style>
 <script type="importmap">
@@ -98,8 +101,8 @@
 <header>
   <a class="back" href="../index.html">← ZAIN ALI</a>
   <nav class="switch mono" aria-label="Choose robot">
-    <a href="?robot=frc" data-robot="frc">FRC</a>
-    <a href="?robot=ftc" data-robot="ftc">FTC</a>
+    <a href="/robots/frc/3d" data-robot="frc">FRC</a>
+    <a href="/robots/ftc/3d" data-robot="ftc">FTC</a>
   </nav>
 </header>
 
@@ -121,10 +124,6 @@
     <div class="mono" id="detailIdx"></div>
     <h2 id="detailTitle"></h2>
     <p id="detailBody"></p>
-  </div>
-  <div class="panel slider">
-    <label class="mono" for="explode">Explode view</label>
-    <input id="explode" type="range" min="0" max="1" step="0.01" value="0">
     <button class="reset" id="reset">Show full robot</button>
   </div>
   <div class="hint mono">Drag to rotate · Scroll to zoom<br>Click a part to isolate<br><span id="phNote"></span></div>
@@ -144,7 +143,9 @@ import { robots } from './robots.js';
 
 const reduceMotion = matchMedia('(prefers-reduced-motion: reduce)').matches;
 const params = new URLSearchParams(location.search);
-const robotId = robots[params.get('robot')] ? params.get('robot') : 'frc';
+// /robots/frc/3d (clean link) or index.html?robot=frc
+const askedRobot = params.get('robot') || (location.pathname.match(/\/robots\/(frc|ftc)(?:\/|$)/) || [])[1];
+const robotId = robots[askedRobot] ? askedRobot : 'frc';
 const cfg = robots[robotId];
 
 document.querySelectorAll('.switch a').forEach(a => { if (a.dataset.robot === robotId) a.setAttribute('aria-current','page'); });
@@ -166,6 +167,8 @@ renderer.shadowMap.autoUpdate = false; // static scene: re-render shadows only w
 stage.appendChild(renderer.domElement);
 
 let dirty = true; // render-on-demand flag
+// shadow map: redrawn only when something moves, and at most ~30 times a second (it re-renders the whole robot)
+let shadowDirty = false, lastShadow = -1e9;
 // Detect software rendering (hardware acceleration off): start in low quality and tell the visitor.
 const gpuName = (() => { const gl = renderer.getContext(); const ext = gl.getExtension('WEBGL_debug_renderer_info'); return ext ? gl.getParameter(ext.UNMASKED_RENDERER_WEBGL) : ''; })();
 const softwareGL = !params.has('clean') && /swiftshader|llvmpipe|software|basic render/i.test(gpuName);
@@ -529,14 +532,15 @@ function stepMotions(dt){
     if (m.spin) {   // continuous: spin up/down smoothly, keep spinning while on
       if (!m.goal && !m.w) continue;
       m.w += (m.goal - m.w) * Math.min(1, dt * 2.5); if (!m.goal && m.w < 0.01) m.w = 0;
-      m.ang = (m.ang + m.spin * m.w * dt) % 36000; poseMotion(m); busy = true; continue;
+      // wheels, rollers and gears turning in place cast the same shadow, so redraw the frame but not the shadow map
+      m.ang = (m.ang + m.spin * m.w * dt) % 36000; poseMotion(m); dirty = true; continue;
     }
     if (m.index) { if (m.t < 1) { m.t = Math.min(1, m.t + dt / (m.dur || m.seconds || 0.8)); poseMotion(m); busy = true; } continue; }
     if (m.t === m.goal) continue;
     m.t = m.goal > m.t ? Math.min(m.goal, m.t + dt / (m.seconds || 1.2)) : Math.max(m.goal, m.t - dt / (m.seconds || 1.2));
     poseMotion(m); busy = true;
   }
-  if (busy) { renderer.shadowMap.needsUpdate = true; dirty = true; }
+  if (busy) { shadowDirty = true; dirty = true; }
   return busy;
 }
 // indexing mechanisms (spindexer) turn by a step per click; a click mid-turn carries on from where it is
@@ -800,7 +804,7 @@ function stepShots(dt){
   }
   for (let i = flying.length - 1; i >= 0; i--) { busy = true; if (flyShot(flying[i], dt)) { flying.splice(i, 1); shootLabel(); } }
   if (stepFlap(dt)) busy = true;
-  if (busy) { renderer.shadowMap.needsUpdate = true; dirty = true; }
+  if (busy) { shadowDirty = true; dirty = true; }
 }
 
 /* ---------- fuel (cfg.fuel) ----------
@@ -931,13 +935,13 @@ function stepFuel(dt){
       }
     }
   }
-  if (busy) { renderer.shadowMap.needsUpdate = true; dirty = true; }
+  if (busy) { shadowDirty = true; dirty = true; }
 }
 
 /* ---------- explode ---------- */
 const tmpA = new THREE.Vector3(), tmpB = new THREE.Vector3();
 function applyExplode(t){
-  renderer.shadowMap.needsUpdate = true; dirty = true;
+  shadowDirty = true; dirty = true;
   for (const s of subs) {
     const parent = s.obj.parent;
     // convert a world-space offset into the parent's local space
@@ -955,7 +959,7 @@ function setGhost(sub, ghost){
     if (ghost) { if (!o.userData.realMat) o.userData.realMat = o.material; o.material = ghostMat; o.castShadow = false; }
     else if (o.userData.realMat) { o.material = o.userData.realMat; o.userData.realMat = null; o.castShadow = !o.material.transparent; }
   });
-  renderer.shadowMap.needsUpdate = true; dirty = true;
+  shadowDirty = true; dirty = true;
 }
 function setGlow(sub, on){
   if (!sub) return;
@@ -1031,9 +1035,7 @@ function buildList(){
     ul.appendChild(li);
   });
 }
-document.getElementById('explode').addEventListener('input', e => applyExplode(+e.target.value));
 document.getElementById('reset').addEventListener('click', () => {
-  document.getElementById('explode').value = 0; applyExplode(0);
   if (active) isolate(active); else frame(robot);
 });
 addEventListener('keydown', e => { if (e.key === 'Escape' && active) isolate(active); });
@@ -1069,7 +1071,7 @@ controls.minDistance = robotRadius * 0.4;
 controls.maxDistance = robotRadius * 8;
 document.getElementById('loader').classList.add('done');
 // deep links: ?robot=frc&part=intake&explode=0.5
-if (params.get('explode')) { const v = Math.min(1, Math.max(0, +params.get('explode') || 0)); document.getElementById('explode').value = v; applyExplode(v); }
+if (params.get('explode')) { const v = Math.min(1, Math.max(0, +params.get('explode') || 0)); applyExplode(v); }
 // ?clean renders a UI-free still (used to make stand-in images); with ?part it shows only that subsystem
 if (params.has('clean')) {
   document.body.classList.add('clean'); grid.visible = false; controls.autoRotate = false; controls.enableDamping = false;
@@ -1091,21 +1093,33 @@ const invalidate = () => { dirty = true; };
 controls.addEventListener('change', invalidate);
 // stop the idle spin after a few seconds so the GPU can rest
 setTimeout(() => { controls.autoRotate = false; }, 9000);
-// adaptive quality: if the first frames are slow, drop resolution, then shadows
-let frames = 0, acc = 0, tier = 0;
-if (softwareGL) { tier = 2; key.castShadow = false; shadowFloor.visible = false; renderer.shadowMap.enabled = false; }
+// adaptive quality: keep watching the frame rate (not just at load: shooting and spinning cost more than idling),
+// and if it stays slow, step down: sharper-than-screen pixels first, then shadows. Never steps back up, so it can't flicker.
+let frames = 0, acc = 0, tier = 0, slow = 0;
+const steps = [
+  () => renderer.getPixelRatio() > 1.5 && (renderer.setPixelRatio(1.5), renderer.setSize(innerWidth, innerHeight), true),
+  () => renderer.getPixelRatio() > 1 && (renderer.setPixelRatio(1), renderer.setSize(innerWidth, innerHeight), true),
+  () => { key.castShadow = false; shadowFloor.visible = false; renderer.shadowMap.enabled = false; return true; }
+];
+if (softwareGL) { tier = steps.length; key.castShadow = false; shadowFloor.visible = false; renderer.shadowMap.enabled = false; }
 function perf(dt){
-  if (tier >= 2 || dt > 0.5) return;
+  if (tier >= steps.length) return;
+  if (dt >= 0.1) { frames = 0; acc = 0; return; }   // a hitch (tab switch, shader compile), not a frame rate
   frames++; acc += dt;
   if (frames < 45) return;
   const ms = 1000 * acc / frames; frames = 0; acc = 0;
-  if (ms < 24) { tier = 2; return; }               // smooth enough: stop measuring
-  tier++;
-  if (tier === 1) { renderer.setPixelRatio(1); renderer.setSize(innerWidth, innerHeight); }
-  if (tier === 2) { key.castShadow = false; shadowFloor.visible = false; renderer.shadowMap.enabled = false; }
+  if (ms < 24) { slow = 0; return; }
+  if (tier > 0 && ++slow < 2) return;               // after the first step, wait for two slow stretches in a row
+  slow = 0;
+  while (tier < steps.length && !steps[tier++]()) {}
   dirty = true;
 }
-document.addEventListener('visibilitychange', () => { running = !document.hidden; if (running) renderer.setAnimationLoop(tick); else renderer.setAnimationLoop(null); });
+// pause rendering when the tab is hidden, or when this viewer is embedded in the story page and scrolled off screen
+// (browsers don't throttle a same-site iframe that's out of view, so it would keep drawing behind the page)
+let onScreen = true;
+const setLoop = () => { if (running && onScreen) { clock.getDelta(); renderer.setAnimationLoop(tick); } else renderer.setAnimationLoop(null); };
+document.addEventListener('visibilitychange', () => { running = !document.hidden; setLoop(); });
+if (window.parent !== window) new IntersectionObserver(es => { onScreen = es[es.length - 1].isIntersecting; setLoop(); }).observe(document.documentElement);
 const clock = new THREE.Clock();
 function tick(){
   const dt = Math.min(clock.getDelta(), 0.1) * (window.__slow || 1);   // __slow: debug slow-motion
@@ -1118,6 +1132,8 @@ function tick(){
   }
   const moved = controls.update();
   stepMotions(dt); stepShots(dt); stepFuel(dt); stepBlink(clock.elapsedTime);
+  if (shadowDirty && renderer.shadowMap.enabled) { const now = performance.now();
+    if (now - lastShadow > 30) { renderer.shadowMap.needsUpdate = true; shadowDirty = false; lastShadow = now; } else dirty = true; }
   if (moved || fly || dirty) { renderer.render(scene, camera); dirty = false; perf(dt);
     if (params.has('debug')) document.body.dataset.stats = JSON.stringify({ gpu:gpuName, calls:renderer.info.render.calls, tris:renderer.info.render.triangles, tier, pr:renderer.getPixelRatio() }); }
 }
