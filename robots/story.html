@@ -7,7 +7,7 @@
 <meta name="theme-color" content="#050506">
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
-<link href="https://fonts.googleapis.com/css2?family=Inter+Tight:wght@400;500;700;800&family=JetBrains+Mono:wght@400;500&display=swap" rel="stylesheet">
+<link href="https://fonts.googleapis.com/css2?family=Inter+Tight:wght@400;500;600;700;800&display=swap" rel="stylesheet">
 <style>
   :root { --bg:#080809; --line:rgba(255,255,255,.1); --text:#f4f4f5; --text2:#c4c4cb; --dim:#7d7d86; --accent:#d4ff3a; --pad:clamp(20px,4vw,48px); }
   * { box-sizing:border-box; }
@@ -15,7 +15,7 @@
   body { margin:0; background:var(--bg); color:var(--text); font-family:'Inter Tight',system-ui,sans-serif; -webkit-font-smoothing:antialiased; }
   a { color:inherit; text-decoration:none; }
   img { display:block; max-width:100%; }
-  .mono { font-family:'JetBrains Mono',monospace; font-size:.72rem; letter-spacing:.14em; text-transform:uppercase; color:var(--dim); }
+  .mono { font-family:'Inter Tight',system-ui,sans-serif; font-weight:600; font-size:.82rem; letter-spacing:.05em; text-transform:uppercase; color:#9b9ba4; }
   .display { font-weight:800; text-transform:uppercase; letter-spacing:-.035em; line-height:.88; margin:0; }
 
   nav { position:fixed; inset:0 0 auto 0; z-index:20; display:flex; justify-content:space-between; align-items:center; padding:18px var(--pad); mix-blend-mode:difference; }
@@ -58,7 +58,7 @@
   /* hint and zoom sit together bottom-right, clear of the subsystem rail on the left */
   .stage .fbar { position:absolute; left:25%; right:3vw; bottom:17vh; z-index:2; display:flex; justify-content:flex-end; align-items:center; gap:16px; }
   .stage .fhint { text-align:right; }
-  .stage .zbtn { flex:none; background:none; border:1px solid var(--line); color:var(--text2); padding:8px 12px; cursor:pointer; letter-spacing:.12em; text-transform:uppercase; font-size:.7rem; }
+  .stage .zbtn { flex:none; background:none; border:1px solid var(--line); color:var(--text2); padding:8px 12px; cursor:pointer; font:inherit; }
   .stage .zbtn:hover { border-color:var(--text); color:var(--text); }
   .stage figure canvas.drag { cursor:grabbing; }
   .stage .fhint { color:var(--dim); transition:opacity .6s; pointer-events:none; min-width:0; }
@@ -72,8 +72,6 @@
   .step.on { opacity:1; }
   .step h2 { font-size:clamp(2.6rem,6vw,5.5rem); margin:14px 0 22px; }
   .step p { color:var(--text2); line-height:1.6; font-size:1.05rem; max-width:460px; margin:0; }
-  .specs { display:flex; flex-wrap:wrap; gap:8px; margin-top:26px; }
-  .specs span { border:1px solid var(--line); padding:7px 11px; }
 
 
   /* ---------- tabs: flip a step between versions (V1/V2) or between stills (electrical/manufacturing) ---------- */
@@ -81,6 +79,7 @@
   .stage figure.alt > canvas, .stage figure.alt > .fbar, .stage figure.alt > img, .stage figure.alt > video, .stage figure.alt > .ph, .stage figure.alt > .vid { opacity:0; pointer-events:none; }
   .stage .tl { position:absolute; inset:0; opacity:0; pointer-events:none; transition:opacity .5s ease; display:grid; place-items:center; }
   .stage .tl.on { opacity:1; pointer-events:auto; }
+  .stage figure:not(.on) .tl { pointer-events:none; }
   .stage .tl > div:not(.vid) { position:absolute; inset:0; }
   .stage .tl img { width:100%; height:100%; object-fit:contain; padding:8vh 3vw 22vh; }
   .stage .vid { position:absolute; inset:8vh 3vw 22vh; }
@@ -91,10 +90,15 @@
   .step h2 { transition:opacity .22s ease; }
   .step h2.long { font-size:clamp(2.2rem,4.4vw,4.2rem); }
   .tabs { position:relative; display:inline-grid; grid-auto-flow:column; grid-auto-columns:1fr; margin-top:34px; border:1px solid var(--line); padding:4px; gap:0; }
-  .tabs button { position:relative; z-index:1; background:none; border:0; color:var(--dim); padding:10px 18px; cursor:pointer; font:inherit; letter-spacing:.14em; text-transform:uppercase; transition:color .25s; white-space:nowrap; }
+  .tabs button { position:relative; z-index:1; background:none; border:0; color:var(--dim); padding:10px 18px; cursor:pointer; font:inherit; transition:color .25s, background .25s; white-space:nowrap; }
   .tabs button[aria-selected="true"] { color:#000; }
   .tabs button:not([aria-selected="true"]):hover { color:var(--text); }
   .tabs i { position:absolute; z-index:0; top:4px; bottom:4px; left:4px; background:var(--accent); transition:transform .35s cubic-bezier(.2,.7,.2,1); }
+  /* more than three tabs: they wrap, and the picked one is filled in (no sliding thumb) */
+  .tabs.many { display:flex; flex-wrap:wrap; gap:4px; }
+  .tabs.many i { display:none; }
+  .tabs.many button { padding:9px 14px; }
+  .tabs.many button[aria-selected="true"] { background:var(--accent); }
   .tabs-row { display:flex; align-items:center; gap:16px; flex-wrap:wrap; }
   .tabs-row .tcount { margin-top:34px; }
 
@@ -123,7 +127,7 @@
   .viewer { position:relative; height:min(86vh,820px); border:1px solid var(--line); background:#050506; overflow:hidden; }
   .viewer iframe { position:absolute; inset:0; width:100%; height:100%; border:0; }
   .vload { position:absolute; inset:0; display:grid; place-items:center; }
-  .btn { display:inline-flex; align-items:center; gap:10px; font-family:'JetBrains Mono',monospace; font-size:.75rem; letter-spacing:.12em; text-transform:uppercase; padding:14px 20px; border:1px solid var(--text); transition:background .2s,color .2s,border-color .2s; }
+  .btn { display:inline-flex; align-items:center; gap:10px; font-family:'Inter Tight',system-ui,sans-serif; font-weight:600; font-size:.85rem; letter-spacing:.05em; text-transform:uppercase; padding:14px 20px; border:1px solid var(--text); transition:background .2s,color .2s,border-color .2s; }
   .btn:hover { background:var(--accent); border-color:var(--accent); color:#000; }
   .btn.ghost { border-color:var(--line); }
 
@@ -318,7 +322,8 @@ function turntable(canvas, counts, url, o = {}) {
     ctx.globalCompositeOperation = 'source-over'; };
   t.draw = smooth => { const r = Math.round(t.tilt), rg = t.rings[r], p = frac(t.ang + t.extra) * rg.n;
     if (smooth) {   // cross-fade the two frames either side of where the spin is
-      const i0 = Math.floor(p) % rg.n, f = p - Math.floor(p), A = rg.frames[i0], B = rg.frames[(i0 + 1) % rg.n];
+      const i0 = Math.floor(p) % rg.n, f = Math.max(0, (p - Math.floor(p) - 0.78) / 0.22), A = rg.frames[i0], B = rg.frames[(i0 + 1) % rg.n];
+      if (A && B && f === 0) { const key = r + ':' + i0 + ':0'; if (key === t.key) return; t.key = key; t.shown = A; t.shownRing = r; paint(A); return; }
       if (A && B) { const key = r + ':' + i0 + ':' + Math.round(f * 64); if (key === t.key) return; t.key = key; t.shown = A; t.shownRing = r;
         rg.used[i0 / 12 | 0] = performance.now();
         mctx.globalCompositeOperation = 'source-over'; mctx.clearRect(0, 0, mix.width, mix.height);
@@ -382,7 +387,7 @@ else {
     const g = hctx.createRadialGradient(640, 470, 40, 640, 470, 520); g.addColorStop(0, 'rgba(255,255,255,.06)'); g.addColorStop(1, 'rgba(255,255,255,0)');
     hctx.fillStyle = g; hctx.fillRect(0, 0, 1280, 800);
     hctx.setLineDash([8, 8]); hctx.strokeStyle = 'rgba(255,255,255,.16)'; hctx.lineWidth = 2; hctx.strokeRect(250, 220, 780, 440);
-    hctx.fillStyle = '#7d7d86'; hctx.font = '500 22px "JetBrains Mono", monospace'; hctx.textAlign = 'center'; hctx.fillText('RENDERS COMING SOON', 640, 448);
+    hctx.fillStyle = '#7d7d86'; hctx.font = '600 22px "Inter Tight", sans-serif'; hctx.textAlign = 'center'; hctx.fillText('RENDERS COMING SOON', 640, 448);
   }
 }
 document.getElementById('end3d').href = '/robots/' + robotId + '/3d';
@@ -413,16 +418,16 @@ function media(m, label, o = {}) {
 
 // ---------- tabs: one step that flips between versions (V1/V2) or between stills ----------
 // A tab with main: true shows the step's own render/turntable; any other tab shows its own img/video (or a placeholder).
-// Text cross-fades: each tab can override heading, blurb and specs.
+// Text cross-fades: each tab can override heading and blurb.
 function tabbed(fig, step, s) {
   const tabs = s.tabs;
   if (!tabs.some(t => t.main)) fig.innerHTML = '';
   const layers = tabs.map(t => { if (t.main) return null;
     const l = document.createElement('div'); l.className = 'tl'; l.appendChild(media(t, t.heading || t.tag)); fig.appendChild(l); return l; });
-  const h2 = step.querySelector('h2'), p = step.querySelector('p'), sp = step.querySelector('.specs');
-  const body = document.createElement('div'); body.className = 'tbody'; step.insertBefore(body, p); body.append(p, sp);
+  const h2 = step.querySelector('h2'), p = step.querySelector('p');
+  const body = document.createElement('div'); body.className = 'tbody'; step.insertBefore(body, p); body.append(p);
   const row = document.createElement('div'); row.className = 'tabs-row';
-  const bar = document.createElement('div'); bar.className = 'tabs mono'; bar.setAttribute('role', 'tablist'); bar.setAttribute('aria-label', s.tabsLabel || s.label);
+  const bar = document.createElement('div'); bar.className = 'tabs mono' + (tabs.length > 3 ? ' many' : ''); bar.setAttribute('role', 'tablist'); bar.setAttribute('aria-label', s.tabsLabel || s.label);
   const thumb = document.createElement('i'); thumb.style.width = `calc((100% - 8px) / ${tabs.length})`; bar.appendChild(thumb);
   const btns = tabs.map((t, j) => { const b = document.createElement('button'); b.type = 'button'; b.setAttribute('role', 'tab'); b.textContent = t.tag;
     b.addEventListener('click', () => show(j)); bar.appendChild(b); return b; });
@@ -431,8 +436,7 @@ function tabbed(fig, step, s) {
   row.appendChild(bar);
   if (s.tabsNote) { const n = document.createElement('span'); n.className = 'mono tcount'; n.textContent = s.tabsNote; row.appendChild(n); }
   step.appendChild(row);
-  const fill = t => { h2.textContent = t.heading || s.label; h2.classList.toggle('long', h2.textContent.length > 10); p.textContent = t.blurb ?? s.blurb ?? ''; sp.textContent = '';
-    (t.specs || s.specs || []).forEach(x => { const e = document.createElement('span'); e.textContent = x; sp.appendChild(e); }); };
+  const fill = t => { h2.textContent = t.heading || s.label; h2.classList.toggle('long', h2.textContent.length > 10); p.textContent = t.blurb ?? s.blurb ?? ''; };
   let cur = -1, timer;
   function show(j, instant) { if (j === cur) return; cur = j; const t = tabs[j];
     btns.forEach((b, k) => { b.setAttribute('aria-selected', String(k === j)); b.tabIndex = k === j ? 0 : -1; });
@@ -479,10 +483,9 @@ keys.forEach((k, i) => {
   stage.appendChild(fig);
   const step = document.createElement('article');
   step.className = 'step'; step.id = k;
-  step.innerHTML = `<h2 class="display"></h2><p></p><div class="specs mono"></div>`;
+  step.innerHTML = `<h2 class="display"></h2><p></p>`;
   step.querySelector('h2').textContent = s.label;
   step.querySelector('p').textContent = s.blurb || '';
-  const sp = step.querySelector('.specs'); (s.specs || []).forEach(t => { const e = document.createElement('span'); e.textContent = t; sp.appendChild(e); });
   steps.appendChild(step);
   // a looping clip in place of the still (needs no turntable for this step)
   if (s.video && !n3d) { fig.innerHTML = ''; fig.appendChild(media({ video: s.video, poster: s.poster, alt: s.label }, s.label)); }
@@ -501,10 +504,9 @@ if (F && F.items && F.items.length) {
     const row = document.createElement('article'); row.className = 'feat'; row.id = 'feat-' + (f.key || i + 1);
     const m = document.createElement('div'); m.className = 'fmedia'; m.appendChild(media(f.media, f.label, { fit: 'cover', soon: 'Video coming soon' }));
     const t = document.createElement('div');
-    t.innerHTML = `<div class="mono fnum"></div><h3 class="display"></h3><p></p><div class="specs mono"></div>`;
+    t.innerHTML = `<div class="mono fnum"></div><h3 class="display"></h3><p></p>`;
     t.querySelector('.fnum').textContent = String(i + 1).padStart(2, '0') + ' / ' + String(F.items.length).padStart(2, '0');
     t.querySelector('h3').textContent = f.label; t.querySelector('p').textContent = f.blurb || '';
-    (f.specs || []).forEach(x => { const e = document.createElement('span'); e.textContent = x; t.querySelector('.specs').appendChild(e); });
     row.append(m, t); list.appendChild(row); io.observe(row);
   });
 }

@@ -8,13 +8,13 @@
 <title>Robot Viewer — Zain Ali</title>
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
-<link href="https://fonts.googleapis.com/css2?family=Inter+Tight:wght@500;700;800&family=JetBrains+Mono:wght@400;500&display=swap" rel="stylesheet">
+<link href="https://fonts.googleapis.com/css2?family=Inter+Tight:wght@500;600;700;800&display=swap" rel="stylesheet">
 <style>
   :root { --bg:#050506; --line:rgba(255,255,255,.12); --text:#f4f4f5; --dim:#8b8b93; --accent:#d4ff3a; }
   * { box-sizing:border-box; }
   html,body { margin:0; height:100%; background:var(--bg); color:var(--text); font-family:'Inter Tight',system-ui,sans-serif; -webkit-font-smoothing:antialiased; overflow:hidden; }
   a { color:inherit; text-decoration:none; }
-  .mono { font-family:'JetBrains Mono',monospace; font-size:.7rem; letter-spacing:.14em; text-transform:uppercase; color:var(--dim); }
+  .mono { font-family:'Inter Tight',system-ui,sans-serif; font-weight:600; font-size:.8rem; letter-spacing:.05em; text-transform:uppercase; color:#9b9ba4; }
 
   #stage { position:fixed; inset:0; }
   #stage canvas { display:block; width:100%; height:100%; cursor:grab; outline:none; }
@@ -38,14 +38,14 @@
   .subs button:hover, .subs button:focus-visible { color:var(--text); }
   .subs button[aria-pressed="true"] { color:var(--text); }
   .subs button[aria-pressed="true"] .idx { color:var(--accent); }
-  .subs .idx { font-family:'JetBrains Mono',monospace; font-size:.68rem; color:var(--dim); }
+  .subs .idx { font-family:'Inter Tight',system-ui,sans-serif; font-weight:600; font-size:.75rem; color:var(--dim); }
   #detail h2 { margin:8px 0 6px; font-size:1.4rem; font-weight:700; text-transform:uppercase; letter-spacing:-.01em; }
   #detail p { margin:0; color:#c9c9cf; line-height:1.5; font-size:.92rem; }
   #detail[hidden] { display:none; }
   #detail .reset { display:block; margin-top:14px; }
   .slider { display:flex; flex-direction:column; gap:10px; }
   input[type=range] { width:100%; accent-color:var(--accent); }
-  .reset { all:unset; cursor:pointer; text-align:center; border:1px solid var(--line); padding:8px; font-family:'JetBrains Mono',monospace; font-size:.7rem; letter-spacing:.12em; text-transform:uppercase; }
+  .reset { all:unset; cursor:pointer; text-align:center; border:1px solid var(--line); padding:8px; font-family:'Inter Tight',system-ui,sans-serif; font-weight:600; font-size:.8rem; letter-spacing:.04em; text-transform:uppercase; }
   .reset:hover { border-color:var(--text); }
 
   #loader { position:fixed; inset:0; display:flex; align-items:center; justify-content:center; z-index:6; background:var(--bg); transition:opacity .6s; }
@@ -156,7 +156,11 @@ document.title = cfg.name + ' — Zain Ali';
 
 /* ---------- renderer / scene ---------- */
 const stage = document.getElementById('stage');
-const renderer = new THREE.WebGLRenderer({ antialias:true, powerPreference:'high-performance' });
+// some laptops refuse a high-performance or antialiased context, and with hardware acceleration off there's no WebGL at all:
+// try the cheaper options before giving up, and say why instead of sitting on "Loading model" forever
+function loaderSays(msg){ const el = document.querySelector('#loader .mono'); el.textContent = msg; el.style.maxWidth = '420px'; el.style.lineHeight = '1.5'; el.style.textTransform = 'none'; el.style.letterSpacing = '0'; document.getElementById('loadbar').parentElement.hidden = true; }
+const renderer = (() => { for (const o of [{ antialias:true, powerPreference:'high-performance' }, { antialias:true }, { antialias:false }]) { try { return new THREE.WebGLRenderer(o); } catch (e) { console.warn(e); } } return null; })();
+if (!renderer) { loaderSays("The 3D model needs WebGL, which this browser has switched off. Turning on hardware acceleration in the browser's settings usually fixes it."); throw new Error('no WebGL'); }
 renderer.setPixelRatio(Math.min(devicePixelRatio, 2));
 renderer.setSize(innerWidth, innerHeight);
 renderer.toneMapping = THREE.NeutralToneMapping; // keeps CAD colours true while rolling off highlights
@@ -1046,15 +1050,13 @@ try {
   robot = await loadRobot();
 } catch (err) {
   console.error(err);
-  document.querySelector('#loader .mono').textContent = 'Could not load model';
+  loaderSays('Could not load the model (' + (err && err.message || err) + '). Try reloading the page.');
   throw err;
 }
 scene.add(robot);
-indexSubsystems(robot);
-setupShots(robot);
-setupFuel(robot);
-buildList();
-buildMotionUI();
+// extras (subsystem list, shooting, fuel, buttons) each get their own try: if one breaks, the robot still shows
+for (const [name, f] of [['subsystems', () => indexSubsystems(robot)], ['shots', () => setupShots(robot)], ['fuel', () => setupFuel(robot)], ['list', buildList], ['motion UI', buildMotionUI]])
+  try { f(); } catch (e) { console.error('viewer: ' + name + ' failed', e); }
 // ground grid that fades out
 const grid = new THREE.GridHelper(12, 48, 0x2a2a2e, 0x16161a);
 grid.position.y = new THREE.Box3().setFromObject(robot).min.y - 0.001;
