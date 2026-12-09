@@ -75,6 +75,46 @@
   .specs { display:flex; flex-wrap:wrap; gap:8px; margin-top:26px; }
   .specs span { border:1px solid var(--line); padding:7px 11px; }
 
+
+  /* ---------- tabs: flip a step between versions (V1/V2) or between stills (electrical/manufacturing) ---------- */
+  .stage figure > canvas, .stage figure > .fbar, .stage figure > img, .stage figure > video, .stage figure > .ph, .stage figure > .vid { transition:opacity .5s ease, transform .45s cubic-bezier(.2,.7,.2,1); }
+  .stage figure.alt > canvas, .stage figure.alt > .fbar, .stage figure.alt > img, .stage figure.alt > video, .stage figure.alt > .ph, .stage figure.alt > .vid { opacity:0; pointer-events:none; }
+  .stage .tl { position:absolute; inset:0; opacity:0; pointer-events:none; transition:opacity .5s ease; display:grid; place-items:center; }
+  .stage .tl.on { opacity:1; pointer-events:auto; }
+  .stage .tl > div:not(.vid) { position:absolute; inset:0; }
+  .stage .tl img { width:100%; height:100%; object-fit:contain; padding:8vh 3vw 22vh; }
+  .stage .vid { position:absolute; inset:8vh 3vw 22vh; }
+  .stage .tl .vid { inset:8vh 3vw 22vh; }
+  .tbody { transition:opacity .22s ease, transform .22s ease; }
+  .tbody.fade { opacity:0; transform:translateY(6px); }
+  .step h2.fade { opacity:0; }
+  .step h2 { transition:opacity .22s ease; }
+  .step h2.long { font-size:clamp(2.2rem,4.4vw,4.2rem); }
+  .tabs { position:relative; display:inline-grid; grid-auto-flow:column; grid-auto-columns:1fr; margin-top:34px; border:1px solid var(--line); padding:4px; gap:0; }
+  .tabs button { position:relative; z-index:1; background:none; border:0; color:var(--dim); padding:10px 18px; cursor:pointer; font:inherit; letter-spacing:.14em; text-transform:uppercase; transition:color .25s; white-space:nowrap; }
+  .tabs button[aria-selected="true"] { color:#000; }
+  .tabs button:not([aria-selected="true"]):hover { color:var(--text); }
+  .tabs i { position:absolute; z-index:0; top:4px; bottom:4px; left:4px; background:var(--accent); transition:transform .35s cubic-bezier(.2,.7,.2,1); }
+  .tabs-row { display:flex; align-items:center; gap:16px; flex-wrap:wrap; }
+  .tabs-row .tcount { margin-top:34px; }
+
+  /* ---------- software / features: text and a media slot, alternating sides ---------- */
+  .features { padding:clamp(80px,10vw,140px) var(--pad) 0; border-top:1px solid var(--line); }
+  .features .end-head { margin-bottom:clamp(40px,6vw,80px); }
+  .feat { display:grid; grid-template-columns:1.2fr 1fr; gap:clamp(28px,5vw,80px); align-items:center; padding:clamp(36px,6vw,72px) 0; border-top:1px solid var(--line); opacity:0; transform:translateY(24px); transition:opacity .8s ease, transform .8s cubic-bezier(.2,.7,.2,1); }
+  .feat.in { opacity:1; transform:none; }
+  .feat:nth-child(even) { grid-template-columns:1fr 1.2fr; }
+  .feat:nth-child(even) .fmedia { order:2; }
+  .fmedia { position:relative; aspect-ratio:16/10; border:1px solid var(--line); background:#050506; overflow:hidden; }
+  .fmedia img, .fmedia > video { width:100%; height:100%; object-fit:cover; display:block; }
+  .fmedia .ph { inset:0; border:0; }
+  .fmedia .ph b { font-size:clamp(1.4rem,3vw,2.4rem); }
+  .features h2 { font-size:clamp(2.6rem,8vw,7rem); margin:14px 0 0; }
+  .fmedia > div { position:absolute; inset:0; }
+  .feat .fnum { color:var(--accent); }
+  .feat h3 { font-size:clamp(2rem,4.4vw,3.8rem); margin:12px 0 18px; }
+  .feat p { color:var(--text2); line-height:1.6; font-size:1.05rem; max-width:480px; margin:0; }
+
   /* ---------- end ---------- */
   .end { padding:clamp(80px,10vw,140px) var(--pad); border-top:1px solid var(--line); }
   .end-head { display:flex; justify-content:space-between; align-items:end; gap:24px; flex-wrap:wrap; margin-bottom:32px; }
@@ -89,6 +129,9 @@
 
   @media (max-width: 860px) {
     .story { grid-template-columns:1fr; }
+    .feat, .feat:nth-child(even) { grid-template-columns:1fr; }
+    .feat:nth-child(even) .fmedia { order:0; }
+    .tabs button { padding:9px 12px; }
     .stage { height:52vh; z-index:1; background:linear-gradient(var(--bg) 85%, transparent); }
     .rail { display:none; }
     .steps { padding:0 var(--pad); }
@@ -111,6 +154,8 @@
     html { scroll-behavior:auto; }
     .stage figure { transition:opacity .3s; transform:none !important; }
     .scroll-cue span { animation:none; }
+    .feat { opacity:1; transform:none; transition:none; }
+    .tbody, .step h2, .tabs i { transition:none; }
   }
 </style>
 <script>window.va = window.va || function () { (window.vaq = window.vaq || []).push(arguments); };</script>
@@ -135,6 +180,14 @@
   <div class="steps" id="steps"></div>
 </section>
 
+<section class="features" id="software" hidden>
+  <div class="end-head">
+    <div><div class="mono" id="featKicker"></div><h2 class="display" id="featTitle"></h2></div>
+    <p id="featIntro"></p>
+  </div>
+  <div id="featList"></div>
+</section>
+
 <section class="end" id="explore">
   <div class="end-head">
     <div><h2 class="display">Take it apart.</h2></div>
@@ -147,6 +200,7 @@
   </div>
 </section>
 
+<script src="../js/bg-video.js"></script>
 <script type="module">
 import { robots } from './robots.js';
 const id = new URLSearchParams(location.search).get('robot');
@@ -252,6 +306,67 @@ const box = document.getElementById('viewerBox');
 new IntersectionObserver((es, obs) => { if (es[0].isIntersecting) { obs.disconnect();
   const f = document.createElement('iframe'); f.title = cfg.name + ' 3D viewer'; f.src = 'index.html?robot=' + robotId + '&embed'; f.allow = 'fullscreen'; box.appendChild(f); } }, { rootMargin:'600px 0px' }).observe(box);
 
+// ---------- media slots: a still, a video or a "coming soon" card ----------
+// paths are relative to this robot's renders folder unless they start with / or ../
+const at = p => /^(\/|\.\.\/|https?:)/.test(p) ? p : dir + p;
+function media(m, label, o = {}) {
+  const el = document.createElement('div');
+  if (m && m.video) {   // plays through js/bg-video.js: loads near the screen, pauses off it
+    el.className = 'vid'; el.dataset.bgVideo = [].concat(m.video).map(at).join(', ');
+    if (m.poster) el.dataset.poster = at(m.poster);
+    el.dataset.dim = String(m.dim ?? 0); el.dataset.fit = m.fit || o.fit || 'contain';
+    if (m.alt) el.dataset.label = m.alt;
+  } else if (m && m.img) {
+    const im = new Image(); im.decoding = 'async'; im.loading = 'lazy'; im.src = at(m.img); im.alt = m.alt || label; el.appendChild(im);
+  } else {
+    el.innerHTML = `<div class="ph"><div><span class="mono"></span><b></b></div></div>`;
+    el.querySelector('span').textContent = (m && m.soon) || o.soon || 'Render coming soon';
+    el.querySelector('b').textContent = label;
+  }
+  return el;
+}
+
+// ---------- tabs: one step that flips between versions (V1/V2) or between stills ----------
+// A tab with main: true shows the step's own render/turntable; any other tab shows its own img/video (or a placeholder).
+// Text cross-fades: each tab can override heading, blurb and specs.
+function tabbed(fig, step, s) {
+  const tabs = s.tabs;
+  if (!tabs.some(t => t.main)) fig.innerHTML = '';
+  const layers = tabs.map(t => { if (t.main) return null;
+    const l = document.createElement('div'); l.className = 'tl'; l.appendChild(media(t, t.heading || t.tag)); fig.appendChild(l); return l; });
+  const h2 = step.querySelector('h2'), p = step.querySelector('p'), sp = step.querySelector('.specs');
+  const body = document.createElement('div'); body.className = 'tbody'; step.insertBefore(body, p); body.append(p, sp);
+  const row = document.createElement('div'); row.className = 'tabs-row';
+  const bar = document.createElement('div'); bar.className = 'tabs mono'; bar.setAttribute('role', 'tablist'); bar.setAttribute('aria-label', s.tabsLabel || s.label);
+  const thumb = document.createElement('i'); thumb.style.width = `calc((100% - 8px) / ${tabs.length})`; bar.appendChild(thumb);
+  const btns = tabs.map((t, j) => { const b = document.createElement('button'); b.type = 'button'; b.setAttribute('role', 'tab'); b.textContent = t.tag;
+    b.addEventListener('click', () => show(j)); bar.appendChild(b); return b; });
+  bar.addEventListener('keydown', e => { const d = e.key === 'ArrowRight' ? 1 : e.key === 'ArrowLeft' ? -1 : 0; if (!d) return;
+    e.preventDefault(); const j = (cur + d + tabs.length) % tabs.length; show(j); btns[j].focus(); });
+  row.appendChild(bar);
+  if (s.tabsNote) { const n = document.createElement('span'); n.className = 'mono tcount'; n.textContent = s.tabsNote; row.appendChild(n); }
+  step.appendChild(row);
+  const fill = t => { h2.textContent = t.heading || s.label; h2.classList.toggle('long', h2.textContent.length > 10); p.textContent = t.blurb ?? s.blurb ?? ''; sp.textContent = '';
+    (t.specs || s.specs || []).forEach(x => { const e = document.createElement('span'); e.textContent = x; sp.appendChild(e); }); };
+  let cur = -1, timer;
+  function show(j, instant) { if (j === cur) return; cur = j; const t = tabs[j];
+    btns.forEach((b, k) => { b.setAttribute('aria-selected', String(k === j)); b.tabIndex = k === j ? 0 : -1; });
+    thumb.style.transform = `translateX(${j * 100}%)`;
+    fig.classList.toggle('alt', !t.main); layers.forEach((l, k) => l && l.classList.toggle('on', k === j));
+    clearTimeout(timer);
+    if (instant || reduce) { fill(t); return; }
+    const newHead = (t.heading || s.label) !== h2.textContent;
+    body.classList.add('fade'); if (newHead) h2.classList.add('fade');
+    timer = setTimeout(() => { fill(t); body.classList.remove('fade'); h2.classList.remove('fade'); }, 220); }
+  show(Math.min(tabs.length - 1, s.tabStart || 0), true);
+  // reserve room for the longest tab, so the switch stays put under your cursor when the text changes
+  const measure = () => { h2.style.minHeight = body.style.minHeight = ''; let hh = 0, bh = 0;
+    tabs.forEach(t => { fill(t); hh = Math.max(hh, h2.offsetHeight); bh = Math.max(bh, body.offsetHeight); });
+    fill(tabs[cur]); h2.style.minHeight = hh + 'px'; body.style.minHeight = bh + 'px'; };
+  measure(); if (document.fonts) document.fonts.ready.then(measure);
+  let rt; addEventListener('resize', () => { clearTimeout(rt); rt = setTimeout(measure, 150); });
+}
+
 // build steps + stacked images
 const stage = document.getElementById('stage'), steps = document.getElementById('steps'), rail = document.getElementById('rail');
 const all = Object.assign({}, cfg.subsystems, cfg.extraSteps || {});
@@ -284,8 +399,34 @@ keys.forEach((k, i) => {
   step.querySelector('p').textContent = s.blurb || '';
   const sp = step.querySelector('.specs'); (s.specs || []).forEach(t => { const e = document.createElement('span'); e.textContent = t; sp.appendChild(e); });
   steps.appendChild(step);
+  // a looping clip in place of the still (needs no turntable for this step)
+  if (s.video && !n3d) { fig.innerHTML = ''; fig.appendChild(media({ video: s.video, poster: s.poster, alt: s.label }, s.label)); }
+  if (s.tabs && s.tabs.length) tabbed(fig, step, s);
   const a = document.createElement('a'); a.href = '#' + k; a.innerHTML = `<i></i>${s.label}`; rail.appendChild(a);
 });
+// ---------- software / features: alternating text and media rows ----------
+const F = cfg.features;
+if (F && F.items && F.items.length) {
+  const sec = document.getElementById('software'), list = document.getElementById('featList'); sec.hidden = false;
+  document.getElementById('featKicker').textContent = F.kicker || '';
+  document.getElementById('featTitle').textContent = F.title || 'Software';
+  document.getElementById('featIntro').textContent = F.intro || '';
+  const io = new IntersectionObserver(es => es.forEach(e => { if (e.isIntersecting) { e.target.classList.add('in'); io.unobserve(e.target); } }), { rootMargin: '0px 0px -12% 0px' });
+  F.items.forEach((f, i) => {
+    const row = document.createElement('article'); row.className = 'feat'; row.id = 'feat-' + (f.key || i + 1);
+    const m = document.createElement('div'); m.className = 'fmedia'; m.appendChild(media(f.media, f.label, { fit: 'cover', soon: 'Video coming soon' }));
+    const t = document.createElement('div');
+    t.innerHTML = `<div class="mono fnum"></div><h3 class="display"></h3><p></p><div class="specs mono"></div>`;
+    t.querySelector('.fnum').textContent = String(i + 1).padStart(2, '0') + ' / ' + String(F.items.length).padStart(2, '0');
+    t.querySelector('h3').textContent = f.label; t.querySelector('p').textContent = f.blurb || '';
+    (f.specs || []).forEach(x => { const e = document.createElement('span'); e.textContent = x; t.querySelector('.specs').appendChild(e); });
+    row.append(m, t); list.appendChild(row); io.observe(row);
+  });
+}
+// hero: optional looping video behind the turntable
+if (cfg.heroVideo) { const pin = document.querySelector('.hero .pin'); pin.dataset.bgVideo = [].concat(cfg.heroVideo.video).map(at).join(', ');
+  if (cfg.heroVideo.poster) pin.dataset.poster = at(cfg.heroVideo.poster); pin.dataset.dim = String(cfg.heroVideo.dim ?? 0.6); }
+if (window.bgVideo) bgVideo.scan(document);
 const figs = [...stage.querySelectorAll('figure')], arts = [...steps.children], links = [...rail.children];
 function activate(i){ figs.forEach((f,j) => f.classList.toggle('on', j === i));
   subT.forEach((t, j) => { if (!t) return; t.active = j === i; if (j === i) { t.load(); t.need = true; } else if (j !== i + 1) t.unload(); });

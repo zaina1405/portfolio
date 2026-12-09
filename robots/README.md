@@ -15,3 +15,27 @@ Deep links: `?robot=frc&part=intake&explode=0.5`.
    Edit each `label` and `blurb`.
 
 three.js r170 is vendored in `vendor/three/` (MIT, see `vendor/three/LICENSE`) so the site has no CDN dependency.
+
+## Story page extras (story.html)
+
+All optional, all set in `robots.js`. Media paths are relative to the robot's `renders` folder unless they start with `/` or `../`.
+
+- **Switch under a step** (`tabs`): flips the picture and cross-fades the text. Paperweight's intake uses it for V1/V2,
+  and the `build` step uses it for Electrical/Manufacturing. A tab with `main: true` shows the step's own render or
+  turntable; any other tab shows its `img` or `video`, or a "Render coming soon" card until you add one.
+  Add a tab for a new topic and it just appears.
+- **Software / features** (`features.items`): text on one side, a video or image on the other, alternating sides.
+  `media: { video: 'clip.mp4', poster: 'clip.jpg' }` or `media: { img: 'shot.webp' }`. No media = placeholder card.
+- **Videos**: `heroVideo` puts a looping clip behind the hero, and `video` on any step replaces its still.
+
+## Background videos anywhere
+
+`js/bg-video.js` is on the home page and the robot pages. Add `data-bg-video` to any element and a muted looping video
+plays behind its content. It only downloads when it gets near the screen and pauses when it leaves.
+
+```html
+<section data-bg-video="videos/clip.webm, videos/clip.mp4" data-poster="images/clip.jpg" data-dim="0.45">…</section>
+```
+
+`data-dim` (0–1) darkens it for readable text, `data-fit="contain"` shows the whole frame. On other pages, add
+`<script src="js/bg-video.js"></script>` before `</body>`.
