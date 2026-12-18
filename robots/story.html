@@ -245,7 +245,9 @@ const canTilt = matchMedia('(pointer: fine)').matches && !(navigator.connection 
 function turntable(canvas, counts, url, o = {}) {
   const ctx = canvas.getContext('2d'); const max = counts.length - 1;
   const t = { rings: counts.map(n => ({ n, files: [], frames: Array(n).fill(null), st: Array(Math.ceil(n / 12)).fill(0), used: [] })),
-    ang: o.angle || 0, extra: 0, tilt: o.start ?? (max >> 1), vel: 0, need: true, active: !o.lazy, touched: false, dragging: false,
+    // tilt is the height on screen (fractional while it moves), goal is where the mouse has asked for;
+    // tilt glides toward goal every frame and the two heights either side are cross-faded
+    ang: o.angle || 0, extra: 0, tilt: o.start ?? (max >> 1), goal: o.start ?? (max >> 1), vel: 0, need: true, active: !o.lazy, touched: false, dragging: false,
     shown: null, shownRing: -1, key: '', started: false, gen: 0, busy: false, count: 0, prefetched: false };
   const budget = canTilt ? 120 : 72;   // decoded frames kept at once (a hero ring is 36-72)
   let fw = 0, fh = 0;   // one frame's size in the sheet (sheets are 4 across, 3 down)
@@ -269,16 +271,24 @@ function turntable(canvas, counts, url, o = {}) {
   const scale = () => { const css = canvas.clientWidth * (o.zoom || 1); if (!css || !fw) return 1;
     const s = css * Math.min(devicePixelRatio || 1, 2) / fw; return s > 0.85 ? 1 : s; };
   const sheetAt = r => Math.floor(frac(t.ang + t.extra) * t.rings[r].n / 12) % t.rings[r].st.length;
-  // the next sheet to decode: the ring you're on, starting where you're looking, working outwards
-  const nextJob = () => { const r = Math.round(t.tilt), rg = t.rings[r], S = rg.st.length, at = sheetAt(r);
-    for (let d = 0; d <= S >> 1; d++) for (const k of [at + d, at - d]) { const m = ((k % S) + S) % S; if (!rg.st[m]) return [r, m]; }
-    return null; };
+  // the next sheet to decode. Tilting only moves between heights at (almost) the same angle, so the sheet
+  // you're looking at on the heights above and below is worth more than the far side of your own height:
+  // that way the next height up or down is already decoded when you get there and can be cross-faded.
+  const near = canTilt ? [1, -1, 2, -2] : [];
+  const nextJob = () => { const c = Math.round(t.goal), rg = t.rings[c], S = rg.st.length, at = sheetAt(c);
+    const side = () => { for (const d of near) { const r = c + d, q = t.rings[r]; if (!q) continue; const k = sheetAt(r); if (!q.st[k]) return [r, k]; } return null; };
+    if (!rg.st[at]) return [c, at];
+    if (t.tilted) { const j = side(); if (j) return j; }
+    for (let d = 1; d <= S >> 1; d++) for (const k of [at + d, at - d]) { const m = ((k % S) + S) % S; if (!rg.st[m]) return [c, m]; }
+    return side(); };
   const freeSheet = (r, k) => { const rg = t.rings[r];
     if (rg.st[k] === 2) for (let p = k * 12; p < Math.min(rg.n, k * 12 + 12); p++) if (rg.frames[p]) { rg.frames[p].close(); rg.frames[p] = null; t.count--; }
     rg.st[k] = 0; };
-  const evict = () => { const c = Math.round(t.tilt);
+  // drop the least recently used sheets, but never your height or the sheet you're looking at one height up or down
+  const evict = () => { const c = Math.round(t.goal);
     while (t.count > budget) { let best = null;
-      t.rings.forEach((rg, r) => { if (r === c) return; rg.st.forEach((s, k) => { if (s === 2 && (!best || rg.used[k] < best[2])) best = [r, k, rg.used[k]]; }); });
+      t.rings.forEach((rg, r) => { if (r === c) return; rg.st.forEach((s, k) => { if (Math.abs(r - c) === 1 && k === sheetAt(r)) return;
+        if (s === 2 && (!best || rg.used[k] < best[2])) best = [r, k, rg.used[k]]; }); });
       if (!best) return; freeSheet(best[0], best[1]); } };
   const pump = () => { if (t.busy || !t.started) return; const job = nextJob(); if (!job) { prefetch(); return; }
     const [r, k] = job, rg = t.rings[r], gen = t.gen; rg.st[k] = 1; t.busy = true;
@@ -320,17 +330,28 @@ function turntable(canvas, counts, url, o = {}) {
     else ctx.clearRect(0, 0, canvas.width, canvas.height);
     if (sr) ctx.drawImage(src, ...sr, 0, 0, canvas.width, canvas.height); else ctx.drawImage(src, 0, 0, canvas.width, canvas.height);
     ctx.globalCompositeOperation = 'source-over'; };
-  t.draw = smooth => { const r = Math.round(t.tilt), rg = t.rings[r], p = frac(t.ang + t.extra) * rg.n;
+  // mix A*(1-f) + B*f on the scratch canvas, then paint it
+  const fade = (A, B, f) => { mctx.globalCompositeOperation = 'source-over'; mctx.clearRect(0, 0, mix.width, mix.height);
+    mctx.globalAlpha = 1 - f; mctx.drawImage(A, 0, 0, mix.width, mix.height);
+    mctx.globalCompositeOperation = 'lighter'; mctx.globalAlpha = f; mctx.drawImage(B, 0, 0, mix.width, mix.height);
+    mctx.globalAlpha = 1; mctx.globalCompositeOperation = 'source-over'; paint(mix); };
+  t.draw = smooth => {
+    // between two heights: cross-fade the same angle on the height below and the one above. The fade is
+    // squeezed into the middle of the gap (smoothstep) so most of the time you see one crisp real render.
+    const r0 = Math.floor(t.tilt), ft = t.tilt - r0;
+    if (ft > 0.01 && ft < 0.99 && t.rings[r0 + 1]) { const a = frac(t.ang + t.extra), ra = t.rings[r0], rb = t.rings[r0 + 1];
+      const ia = Math.round(a * ra.n) % ra.n, ib = Math.round(a * rb.n) % rb.n, A = ra.frames[ia], B = rb.frames[ib];
+      if (A && B) { const x = Math.min(1, Math.max(0, (ft - 0.2) / 0.6)), w = x * x * (3 - 2 * x), key = 'v' + r0 + ':' + ia + ':' + ib + ':' + Math.round(w * 64);
+        if (key === t.key) return; t.key = key; const top = w >= 0.5; t.shown = top ? B : A; t.shownRing = top ? r0 + 1 : r0;
+        ra.used[ia / 12 | 0] = rb.used[ib / 12 | 0] = performance.now();
+        if (w <= 0 || w >= 1) paint(top ? B : A); else fade(A, B, w); return; }
+    }
+    const r = Math.round(t.tilt), rg = t.rings[r], p = frac(t.ang + t.extra) * rg.n;
     if (smooth) {   // cross-fade the two frames either side of where the spin is
       const i0 = Math.floor(p) % rg.n, f = Math.max(0, (p - Math.floor(p) - 0.78) / 0.22), A = rg.frames[i0], B = rg.frames[(i0 + 1) % rg.n];
       if (A && B && f === 0) { const key = r + ':' + i0 + ':0'; if (key === t.key) return; t.key = key; t.shown = A; t.shownRing = r; paint(A); return; }
       if (A && B) { const key = r + ':' + i0 + ':' + Math.round(f * 64); if (key === t.key) return; t.key = key; t.shown = A; t.shownRing = r;
-        rg.used[i0 / 12 | 0] = performance.now();
-        mctx.globalCompositeOperation = 'source-over'; mctx.clearRect(0, 0, mix.width, mix.height);
-        mctx.globalAlpha = 1 - f; mctx.drawImage(A, 0, 0, mix.width, mix.height);
-        mctx.globalCompositeOperation = 'lighter'; mctx.globalAlpha = f; mctx.drawImage(B, 0, 0, mix.width, mix.height);
-        mctx.globalAlpha = 1; mctx.globalCompositeOperation = 'source-over';
-        paint(mix); return; }
+        rg.used[i0 / 12 | 0] = performance.now(); fade(A, B, f); return; }
     }
     // this height's exact frame; else its tilt preview; else the nearest decoded frame
     const exact = rg.frames[Math.round(p) % rg.n];
@@ -347,11 +368,12 @@ function turntable(canvas, counts, url, o = {}) {
   canvas.addEventListener('pointermove', e => { if (!t.dragging) return;
     const dx = e.clientX - last.clientX, dy = e.clientY - last.clientY, d = dx / canvas.clientWidth * 0.9;
     t.ang += d; t.vel = d;
-    if (e.pointerType === 'mouse') { const r0 = Math.round(t.tilt); t.tilt = Math.min(max, Math.max(0, t.tilt + dy / canvas.clientHeight * Math.max(2.2, max * 0.9)));
-      if (Math.round(t.tilt) !== r0) { t.tilted = true; t.near(); } }
+    if (e.pointerType === 'mouse') { const r0 = Math.round(t.goal); t.goal = Math.min(max, Math.max(0, t.goal + dy / canvas.clientHeight * Math.max(2.2, max * 0.9)));
+      if (Math.round(t.goal) !== r0) { t.tilted = true; t.near(); } }
     if (t.tilted) needStrip();
     last = e; t.need = true; });
-  const up = () => { t.dragging = false; t.lastUp = performance.now(); canvas.classList.remove('drag'); };
+  // let go: settle on the nearest real height, so a still picture is never a mix of two renders
+  const up = () => { t.dragging = false; t.goal = Math.round(t.goal); t.lastUp = performance.now(); canvas.classList.remove('drag'); };
   canvas.addEventListener('pointerup', up); canvas.addEventListener('pointercancel', up);
   if (!o.lazy) t.load();
   spins.push(t); return t;
@@ -366,8 +388,9 @@ let lastT = performance.now();
       // idle spin (back 3 s after a drag): time-based, so it turns at the same speed on any screen refresh rate
       else if (!reduce && (!t.touched || performance.now() - t.lastUp > 3000)) { t.drift = Math.min(1, (t.drift || 0) + dt * 1.2); t.ang += 0.048 * t.drift * dt; t.need = true; smooth = true; }
       else t.drift = 0;
-      const tr = Math.round(t.tilt); if (Math.abs(t.tilt - tr) > 1e-3) { t.tilt += (tr - t.tilt) * 0.2; t.need = true; }
     }
+    // ease the height on screen toward where the mouse is: time-based, so it feels the same at 60 or 144 Hz
+    if (t.tilt !== t.goal) { const d = t.goal - t.tilt; t.tilt = Math.abs(d) < 2e-3 ? t.goal : t.tilt + d * Math.min(1, dt * 14); t.need = true; }
     if (t.need) { t.need = false; t.draw(smooth); }
   }
   requestAnimationFrame(loop);
