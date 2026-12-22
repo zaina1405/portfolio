@@ -1,10 +1,10 @@
-// Footer wordmark: a huge ZAIN that is solid at the top and dissolves into drifting glyphs, like smoke,
+// Footer wordmark: a wide, flat ZAIN ALI that is solid at the top and dissolves into drifting glyphs, like smoke,
 // over a faint moving haze. It wipes in the first time the footer scrolls into view; the cursor parts
 // the glyphs and burns a soft hole in the letters. Pauses off screen, still image with reduced motion.
 (function () {
   var foot = document.querySelector('.site-foot'), base = foot && foot.querySelector('.foot-base');
   if (!foot || !base) return;
-  var WORD = 'ZAIN';
+  var WORD = 'ZAIN ALI', TRACK = -0.035, SPACE = 0.26;   // tracking and word gap, in em
   var stage = document.createElement('div'); stage.className = 'foot-mark'; stage.setAttribute('aria-hidden', 'true');
   var c = document.createElement('canvas'); stage.appendChild(c);
   base.parentNode.insertBefore(stage, base);
@@ -12,12 +12,15 @@
 
   var reduce = matchMedia('(prefers-reduced-motion: reduce)').matches;
   var GLYPHS = '+*=#%-:.', STRAY = '01[]{}<>/=*.|';
-  var SOLID_END = 0.36, FADE_END = 0.74, INTRO_MS = 2400;
+  var SOLID_END = 0.5, FADE_END = 0.97, INTRO_MS = 2400;
   var FONT = "'Inter Tight', system-ui, sans-serif";
   var W = 0, H = 0, dpr = 1, cell = 6, pts = [], dust = [], sparks = [], solid = null, work = null, wx = null, haze = null, hz = null, hzx = null, hmask = null;
   var ptr = { x: -9999, y: -9999, sx: -9999, sy: -9999, on: false, h: 0, lx: 0, ly: 0 };
   var introStart = reduce ? -1e9 : null, raf = 0, visible = false;
-  var font = function (s) { return '800 ' + s + 'px ' + FONT; };
+  var font = function (s) { return '700 ' + s + 'px ' + FONT; };
+  // canvas letterSpacing isn't everywhere yet, so lay the letters out by hand
+  function wordW(m, fs) { var w = 0; for (var i = 0; i < WORD.length; i++) w += WORD[i] === ' ' ? fs * SPACE : m.measureText(WORD[i]).width + (i < WORD.length - 1 ? fs * TRACK : 0); return w; }
+  function drawWord(g, fs, left, y0) { var px = left; for (var i = 0; i < WORD.length; i++) { if (WORD[i] === ' ') { px += fs * SPACE; continue; } g.fillText(WORD[i], px, y0); px += g.measureText(WORD[i]).width + fs * TRACK; } }
   var rg = function (a) { return a[(Math.random() * a.length) | 0]; };
 
   function build() {
@@ -26,12 +29,12 @@
     c.width = Math.round(W * dpr); c.height = Math.round(H * dpr); x.setTransform(dpr, 0, 0, dpr, 0, 0);
     cell = Math.max(5, Math.round(W / 170));
     var m = document.createElement('canvas').getContext('2d'), fs = H * 1.45; m.font = font(fs);
-    fs *= Math.min(1, (W * 0.98) / m.measureText(WORD).width); m.font = font(fs);
-    var tw = m.measureText(WORD).width, asc = m.measureText('Z').actualBoundingBoxAscent || fs * 0.72;
+    fs *= Math.min(1, (W * 0.98) / wordW(m, fs)); m.font = font(fs);
+    var tw = wordW(m, fs), asc = m.measureText('Z').actualBoundingBoxAscent || fs * 0.72;
     var left = (W - tw) / 2, y0 = Math.min(H * 0.92, Math.max(asc + H * 0.06, (H + asc) * 0.52));
     // sample the letters into a grid of glyph cells
     var o = document.createElement('canvas'); o.width = W; o.height = H; var ox = o.getContext('2d');
-    ox.font = font(fs); ox.fillStyle = '#fff'; ox.fillText(WORD, left, y0);
+    ox.font = font(fs); ox.fillStyle = '#fff'; drawWord(ox, fs, left, y0);
     var d = ox.getImageData(0, 0, W, H).data; pts = [];
     for (var y = 0; y < H; y += cell) for (var xx = 0; xx < W; xx += cell * 0.62) {
       if (d[((Math.min(H - 1, y | 0)) * W + Math.min(W - 1, xx | 0)) * 4 + 3] > 110)
@@ -43,7 +46,7 @@
     var gr = sx.createLinearGradient(0, H * 0.08, 0, H * FADE_END);
     gr.addColorStop(0, '#f4f4f5'); gr.addColorStop(0.35, '#e4e4e8'); gr.addColorStop(0.55, 'rgba(200,200,208,.6)');
     gr.addColorStop(0.8, 'rgba(160,160,170,.18)'); gr.addColorStop(1, 'rgba(140,140,150,0)');
-    sx.font = font(fs); sx.fillStyle = gr; sx.fillText(WORD, left, y0);
+    sx.font = font(fs); sx.fillStyle = gr; drawWord(sx, fs, left, y0);
     work = document.createElement('canvas'); work.width = c.width; work.height = c.height;
     wx = work.getContext('2d'); wx.setTransform(dpr, 0, 0, dpr, 0, 0);
     // smoke: a few soft blobs drawn once at low res, drifted and stretched each frame
