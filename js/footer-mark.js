@@ -28,14 +28,19 @@
     W = Math.round(r.width); H = Math.round(r.height); dpr = Math.min(devicePixelRatio || 1, 2);
     c.width = Math.round(W * dpr); c.height = Math.round(H * dpr); x.setTransform(dpr, 0, 0, dpr, 0, 0);
     cell = Math.max(5, Math.round(W / 170));
-    var m = document.createElement('canvas').getContext('2d'), fs = H * 1.45; m.font = font(fs);
-    fs *= Math.min(1, (W * 0.98) / wordW(m, fs)); m.font = font(fs);
-    var tw = wordW(m, fs), asc = m.measureText('Z').actualBoundingBoxAscent || fs * 0.72;
-    var left = (W - tw) / 2, y0 = Math.min(H * 0.92, Math.max(asc + H * 0.06, (H + asc) * 0.52));
+    // size the caps to 84% of the band (never taller), or to the width, whichever is smaller
+    var m = document.createElement('canvas').getContext('2d'), fs = 100; m.font = font(fs);
+    var cap = (m.measureText('ZAINL').actualBoundingBoxAscent || 72) / 100;
+    fs = Math.min((H * 0.84) / cap, (W * 0.98) / (wordW(m, 100) / 100)); m.font = font(fs);
+    var tw = wordW(m, fs), asc = cap * fs;
+    var left = (W - tw) / 2, y0 = H * 0.08 + asc;
     // sample the letters into a grid of glyph cells
     var o = document.createElement('canvas'); o.width = W; o.height = H; var ox = o.getContext('2d');
     ox.font = font(fs); ox.fillStyle = '#fff'; drawWord(ox, fs, left, y0);
     var d = ox.getImageData(0, 0, W, H).data; pts = [];
+    // safety net for fonts that report their height wrong: if ink touches the top edge, shift down and redraw
+    for (var ty = 0, hit = false; ty < 3 && !hit; ty++) for (var tx = 0; tx < W; tx++) if (d[(ty * W + tx) * 4 + 3] > 40) { hit = true; break; }
+    if (hit) { y0 += H * 0.06; ox.clearRect(0, 0, W, H); drawWord(ox, fs, left, y0); d = ox.getImageData(0, 0, W, H).data; }
     for (var y = 0; y < H; y += cell) for (var xx = 0; xx < W; xx += cell * 0.62) {
       if (d[((Math.min(H - 1, y | 0)) * W + Math.min(W - 1, xx | 0)) * 4 + 3] > 110)
         pts.push({ x: xx, y: y, top: y + cell / 2 < H * SOLID_END, g: rg(GLYPHS), ox: 0, oy: 0, rv: (xx / W) * 0.55 + Math.random() * 0.2, dr: Math.random() * 6.28 });

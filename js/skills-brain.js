@@ -35,7 +35,7 @@ function init() {
   catch (e) { box.classList.add('no-gl'); const l = document.getElementById('brainList');   // no WebGL: show the skills as a plain list
     if (l) SKILLS.forEach(s => { const li = document.createElement('li'); li.textContent = s.name + ': ' + s.blurb; l.appendChild(li); }); return; }
   renderer.setPixelRatio(Math.min(devicePixelRatio || 1, 1.5));
-  if (coarse) { const hint = box.querySelector('.brain-hint'); if (hint) hint.textContent = 'Tap a bright neuron to see a skill'; }
+  if (coarse) { const hint = box.querySelector('.brain-hint'); if (hint) hint.textContent = 'Tap a neuron'; }
   const scene = new THREE.Scene(), camera = new THREE.PerspectiveCamera(34, 1, 0.1, 50);
   camera.position.set(0, 0.25, 6.4);
   const brain = new THREE.Group(); scene.add(brain);
