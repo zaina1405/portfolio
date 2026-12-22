@@ -204,6 +204,11 @@ section.block { padding:clamp(90px,12vw,160px) 0; border-top:1px solid var(--lin
 .qb-mark { width:1em; height:1em; border-radius:.24em; flex:none; }
 .qb-h1 .qb-mark { width:.82em; height:.82em; }
 .proj-shot-wrap { margin:0; }
+.qb-closet { display:grid; grid-template-columns:minmax(0,1fr) minmax(0,1.25fr); gap:clamp(24px,5vw,72px); align-items:center; }
+.qb-closet .tb-title { margin:0 0 22px; }
+.qb-closet-clip { aspect-ratio:960/594; }
+.qb-closet-clip video.tile-video { filter:none; object-position:center; }
+@media (max-width:900px){ .qb-closet { grid-template-columns:1fr; } }
 .proj-shot-wrap figcaption { margin-top:12px; }
 .proj-shot video.tile-video { filter:none; object-position:center; }
 .tile img.qb-mark { width:1em; height:1em; filter:none; transform:none; }
