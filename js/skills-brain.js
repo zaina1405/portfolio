@@ -132,6 +132,7 @@ function init() {
 
   const num = card.querySelector('.bc-n'), ttl = card.querySelector('.bc-t'), txt = card.querySelector('.bc-d'), used = card.querySelector('.bc-u');
   const setHover = i => { if (i === hover) return; hover = i; need = true; box.classList.toggle('hovering', i >= 0);
+    document.querySelectorAll('#brainList button').forEach((b, k) => b.classList.toggle('on', k === i));
     psize.forEach((_, k) => { const s = skillIdx.indexOf(k); if (s >= 0) psize[k] = s === i ? 0.36 : (i >= 0 && related[i].includes(s) ? 0.27 : 0.2); });
     pgeo.attributes.size.needsUpdate = true;
     if (i < 0) { card.classList.remove('on'); hlines.visible = false; return; }
@@ -153,7 +154,7 @@ function init() {
   canvas.addEventListener('pointerup', up); canvas.addEventListener('pointercancel', () => { drag = null; });
   canvas.addEventListener('pointerleave', e => { if (e.pointerType === 'mouse' && !drag) { mouse = null; setHover(-1); } });
 
-  // keyboard and screen readers: a list of the skills (hidden until focused) also drives the hover card
+  // the list of skill names under the brain: hovering or focusing one lights its neuron and shows its card
   const list = document.getElementById('brainList');
   if (list) SKILLS.forEach(s => { const li = document.createElement('li'), b = document.createElement('button'); b.type = 'button'; b.textContent = s.name; li.appendChild(b); list.appendChild(li); });
   document.querySelectorAll('#brainList button').forEach((b, i) => {
