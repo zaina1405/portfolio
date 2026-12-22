@@ -47,6 +47,11 @@
   input[type=range] { width:100%; accent-color:var(--accent); }
   .reset { all:unset; cursor:pointer; text-align:center; border:1px solid var(--line); padding:8px; font-family:'Inter Tight',system-ui,sans-serif; font-weight:600; font-size:.8rem; letter-spacing:.04em; text-transform:uppercase; }
   .reset:hover { border-color:var(--text); }
+  /* a soft white pulse on the Shoot button until it's been pressed once */
+  .reset.strobe { animation:strobe 1.6s ease-in-out infinite; }
+  @keyframes strobe { 0%,100% { border-color:var(--line); box-shadow:0 0 0 rgba(255,255,255,0); background:transparent; }
+    50% { border-color:rgba(255,255,255,.85); box-shadow:0 0 18px rgba(255,255,255,.22); background:rgba(255,255,255,.07); } }
+  @media (prefers-reduced-motion: reduce) { .reset.strobe { animation:none; border-color:rgba(255,255,255,.85); } }
 
   #loader { position:fixed; inset:0; display:flex; align-items:center; justify-content:center; z-index:6; background:var(--bg); transition:opacity .6s; }
   #loader.done { opacity:0; pointer-events:none; }
@@ -569,7 +574,7 @@ function buildMotionUI(){
       b.addEventListener('click', () => { if (!shot && !intakeRun && !autoLoad) m.label(); }); box.appendChild(b);
       if (cfg.shoot && cfg.shoot.cycle === m.key && balls.length) {
         const sb = document.createElement('button'); sb.className = 'reset'; shootBtn = sb;
-        sb.addEventListener('click', shoot); box.appendChild(sb); shootLabel();
+        sb.addEventListener('click', shoot); box.prepend(sb); shootLabel();   // shooting is the headline, so it goes first
       }
       continue;
     }
@@ -580,13 +585,18 @@ function buildMotionUI(){
     if (cfg.fuel && m.key === cfg.fuel.shooter) {
       const fb = document.createElement('button'); fb.className = 'reset'; fuelBtn = fb;
       fb.addEventListener('click', fuelClick);
-      box.appendChild(fb); fuelLabel();
+      box.prepend(fb); fuelLabel();   // shooting is the headline, so it goes first
     }
   }
   // show them off once: deploy everything shortly after the model appears
   // play once in order (cfg stage), like a robot enabling: deploy, spin up, feed
   if (!reduceMotion) motions.filter(m => m.auto !== false && !m.follows).forEach((m, i) =>
     setTimeout(() => { if (followers(m).length) { if (!m.want) toggle(m); return; } if (!m.index) m.goal = m.start ? 0 : 1; m.label(); }, 900 + (m.at ?? i * 0.5) * 1000));   // at: seconds into the sequence
+  // fuel.autoLoad: once the start-up sequence is done, wait that many seconds and intake a hopper of fuel by itself
+  if (!reduceMotion && cfg.fuel && cfg.fuel.autoLoad != null && fuel) {
+    const end = Math.max(0, ...motions.filter(m => m.auto !== false && !m.follows).map((m, i) => m.at ?? i * 0.5)) + 1.2;   // +1.2: the last move finishing
+    setTimeout(() => { if (!fuel.loading && !fuel.firing && !fuel.slots.some(x => x.ball)) fuelClick(); }, 900 + (end + cfg.fuel.autoLoad) * 1000);
+  }
 }
 
 /* ---------- shooting (cfg.shoot) ----------
@@ -842,12 +852,14 @@ function setupFuel(root){
 }
 function newFuel(){ const b = new THREE.Mesh(fuel.geo, fuel.mat); b.castShadow = true; b.receiveShadow = true; b.name = '__fuel'; return b; }
 function fuelLabel(){ if (!fuelBtn) return; const n = fuel.slots.filter(x => x.ball).length;
-  fuelBtn.textContent = fuel.loading ? cfg.fuel.loadingLabel : fuel.firing ? cfg.fuel.off : n ? cfg.fuel.on : cfg.fuel.load; }
+  fuelBtn.textContent = fuel.loading ? cfg.fuel.loadingLabel : fuel.firing ? cfg.fuel.off : n ? cfg.fuel.on : cfg.fuel.load;
+  // loaded and never fired yet: the Shoot button pulses to invite a click
+  fuelBtn.classList.toggle('strobe', !!n && !fuel.loading && !fuel.firing && !fuel.fired); }
 // one button: Shoot fuel / Stop shooting, and Intake fuel when the hopper is empty
 function fuelClick(){
   if (!fuel || fuel.loading) return;
   if (fuel.firing) { fuel.firing = false; stopFeed(); }
-  else if (fuel.slots.some(x => x.ball)) { fuel.firing = true; const ix = fuel.indexer(); fuel.ranIx = ix && !ix.goal; if (fuel.ranIx) ix.toggle(); }
+  else if (fuel.slots.some(x => x.ball)) { fuel.fired = true; fuel.firing = true; const ix = fuel.indexer(); fuel.ranIx = ix && !ix.goal; if (fuel.ranIx) ix.toggle(); }
   else { const it = fuel.intake(), ro = fuel.rollers();
     fuel.loading = { it: it && !(it.want ?? it.goal), ro: ro && !ro.goal };
     if (fuel.loading.it) it.toggle(); if (fuel.loading.ro) ro.toggle(); }
