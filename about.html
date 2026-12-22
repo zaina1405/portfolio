@@ -50,15 +50,14 @@
   </div>
 </section>
 
-<section class="block" id="toolbox">
+<section class="block" id="skills">
   <div class="wrap">
-    <div class="tb-head rv">
-      <h2 class="tb-title">Toolbox</h2>
-      <p>Every tool here is tied to something I built. Pick a project to see what went into it, or a tool to see where I used it.</p>
-    </div>
-    <div class="tb rv" id="tb">
-      <ol class="tb-projects" id="tbProjects" aria-label="Projects"></ol>
-      <div class="tb-tools" id="tbTools" aria-label="Tools"></div>
+    <div class="brain rv" id="brain">
+      <canvas id="brainCanvas" aria-hidden="true"></canvas>
+      <h2 class="brain-title">Skills</h2>
+      <p class="brain-hint mono">Hover a neuron to see a skill · drag to turn</p>
+      <div class="brain-card" id="brainCard" role="status" aria-live="polite"><span class="bc-n mono"></span><b class="bc-t"></b><p class="bc-d"></p><span class="bc-u mono"></span></div>
+      <ul class="brain-list" id="brainList" aria-label="Skills"></ul>
     </div>
   </div>
 </section>
@@ -96,7 +95,7 @@
 </footer>
 
 <script src="js/site.js"></script>
-<script src="js/toolbox.js"></script>
+<script type="module" src="js/skills-brain.js"></script>
 <script data-goatcounter="https://zainali822.goatcounter.com/count" async src="//gc.zgo.at/count.js"></script>
 </body>
 </html>

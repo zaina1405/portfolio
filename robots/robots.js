@@ -68,7 +68,8 @@ export const robots = {
     // meets the drum at entryAt degrees round its axis (y,z), rides it under the hood and leaves where the hood
     // rollers (exitAt) are, so the hood angle changes the shot. With the hopper empty the same button reads Intake fuel:
     // it deploys the intake and runs it until the hopper is full. The indexer only runs while shooting.
-    fuel: { radius: 0.075, color: '#f3c80f', rate: 18, start: 0, shooter: 'shooter', indexer: 'indexer',
+    // autoLoad: seconds after the start-up sequence ends to intake a hopper of fuel by itself (leave out to wait for a click).
+    fuel: { radius: 0.075, color: '#f3c80f', rate: 18, start: 0, autoLoad: 1, shooter: 'shooter', indexer: 'indexer',
       on: 'Shoot fuel', off: 'Stop shooting', load: 'Intake fuel', loadingLabel: 'Intaking fuel…',
       hopper: { x: [-0.225, -0.075, 0.075, 0.225], y: [-0.14, -0.29], z: [0.275, 0.425], yRides: [-0.44, -0.59], rides: 'occurrence of Extending Hopper Back Plate' },
       shoot: { axis: [0.1015, 0.4125], R: 0.12, entryAt: -30, via: [-0.03, 0.29], lanes: [-0.075, 0, 0.075], exitAt: 'occurrence of 2" Solid Urethane Wheel',
