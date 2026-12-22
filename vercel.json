@@ -11,11 +11,11 @@
     },
     {
       "source": "/robots/:robot(frc|ftc)",
-      "destination": "/robots/story.html"
+      "destination": "/robots/story"
     },
     {
       "source": "/robots/:robot(frc|ftc)/3d",
-      "destination": "/robots/index.html"
+      "destination": "/robots/"
     }
   ],
   "redirects": [

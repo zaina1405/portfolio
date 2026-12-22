@@ -426,7 +426,7 @@ document.getElementById('end3d').href = '/robots/' + robotId + '/3d';
 // embedded viewer: only load the 3D model when the visitor gets close, so the story stays light
 const box = document.getElementById('viewerBox');
 new IntersectionObserver((es, obs) => { if (es[0].isIntersecting) { obs.disconnect();
-  const f = document.createElement('iframe'); f.title = cfg.name + ' 3D viewer'; f.src = 'index.html?robot=' + robotId + '&embed'; f.allow = 'fullscreen'; box.appendChild(f); } }, { rootMargin:'200px 0px' }).observe(box);   // load just before it scrolls into view, so its start-up demo is seen
+  const f = document.createElement('iframe'); f.title = cfg.name + ' 3D viewer'; f.src = (location.protocol === 'file:' || /^\/robots\/story/.test(location.pathname) ? 'index.html?robot=' + robotId + '&embed' : '/robots/' + robotId + '/3d?embed'); f.allow = 'fullscreen'; box.appendChild(f); } }, { rootMargin:'200px 0px' }).observe(box);   // load just before it scrolls into view, so its start-up demo is seen
 
 // ---------- media slots: a still, a video or a "coming soon" card ----------
 // paths are relative to this robot's renders folder unless they start with / or ../

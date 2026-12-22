@@ -1,17 +1,29 @@
 <!DOCTYPE html>
-<html>
+<html lang="en">
 <head>
 <meta charset="utf-8">
-<title>Redirecting…</title>
-<script>
-  sessionStorage.setItem('redirect_path', location.pathname);
-  location.replace('/');
-</script>
-<script>window.va = window.va || function () { (window.vaq = window.vaq || []).push(arguments); };</script>
-<script defer src="/_vercel/insights/script.js"></script>
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Not found · Zain Ali</title>
 <link rel="icon" href="/favicon.svg" type="image/svg+xml">
 <link rel="icon" href="/favicon.ico" sizes="any">
 <link rel="apple-touch-icon" href="/apple-touch-icon.png">
+<link rel="stylesheet" href="/css/fonts.css?v=1222">
+<link rel="stylesheet" href="/css/site.css?v=1222">
+<style>
+  .nf { min-height:100vh; display:flex; flex-direction:column; justify-content:center; gap:20px; }
+  .nf h1 { margin:0; font-size:clamp(3rem,10vw,7rem); line-height:1; letter-spacing:-.04em; }
+  .nf p { margin:0; color:var(--text2); max-width:42ch; }
+  .nf .row { display:flex; gap:12px; flex-wrap:wrap; }
+</style>
+<script>window.va = window.va || function () { (window.vaq = window.vaq || []).push(arguments); };</script>
+<script defer src="/_vercel/insights/script.js"></script>
 </head>
-<body></body>
+<body>
+<main class="wrap nf">
+  <span class="mono">404</span>
+  <h1 class="display">Page not found</h1>
+  <p>That link doesn't go anywhere. It may have moved when the site got cleaner URLs.</p>
+  <div class="row"><a class="btn solid" href="/">Home</a><a class="btn" href="/projects">Projects</a></div>
+</main>
+</body>
 </html>
