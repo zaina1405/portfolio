@@ -237,7 +237,7 @@ section.block { padding:clamp(90px,12vw,160px) 0; border-top:1px solid var(--lin
 .brain canvas:active { cursor:grabbing; }
 .brain.hovering canvas { cursor:pointer; }
 .brain-title { position:absolute; top:0; left:0; margin:0; font-family:'Inter Tight',system-ui,sans-serif; font-weight:700; font-size:clamp(2.2rem,5vw,4rem); letter-spacing:-.035em; line-height:1; pointer-events:none; }
-.brain-hint { position:absolute; left:0; bottom:8px; margin:0; color:var(--dim); pointer-events:none; transition:opacity .4s; }
+.brain-hint { position:absolute; left:0; bottom:8px; margin:0; font-family:'Instrument Sans',system-ui,sans-serif; font-style:italic; font-size:1.05rem; letter-spacing:.01em; color:var(--dim); pointer-events:none; transition:opacity .4s; }
 .brain.hovering .brain-hint { opacity:0; }
 .brain-card { position:absolute; left:0; top:0; z-index:2; width:min(300px, calc(100% - 16px)); padding:14px 16px 15px; background:rgba(14,15,18,.92); border:1px solid rgba(255,255,255,.12); border-radius:10px; box-shadow:0 12px 40px rgba(0,0,0,.5); -webkit-backdrop-filter:blur(8px); backdrop-filter:blur(8px); pointer-events:none; opacity:0; transition:opacity .18s ease; }
 .brain-card.on { opacity:1; }

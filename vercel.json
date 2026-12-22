@@ -2,6 +2,14 @@
   "cleanUrls": true,
   "rewrites": [
     {
+      "source": "/projects",
+      "destination": "/"
+    },
+    {
+      "source": "/contact",
+      "destination": "/"
+    },
+    {
       "source": "/robots/:robot(frc|ftc)",
       "destination": "/robots/story.html"
     },
