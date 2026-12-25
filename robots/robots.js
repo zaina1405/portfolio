@@ -87,17 +87,18 @@ export const robots = {
     //   heroVideo: { video: ['clip.webm', 'clip.mp4'], poster: 'clip.jpg', dim: 0.6 }   looping video behind the hero turntable
     //   on any step: video: 'clip.mp4' (+ poster)                                         a looping clip instead of the still
     //   on any step: tabs: [...]                                                           a switch under the text, see intake, manufacturing and software
-    //     each tab: { tag, main?, img?, video?, heading?, blurb? }. main: true shows the step's own render/turntable.
-    //     Tabs with no img/video show a "Render coming soon" card. tabStart picks the tab shown first.
+    //     each tab: { tag, main?, spin?, img?, video?, heading?, blurb? }. main: true shows the step's own render/turntable.
+    //     spin: { name, rings } is a second turntable from renders/.../spin/<name>/. Flipping between two keeps the angle.
+    //     Tabs with no spin/img/video show a "Render coming soon" card. tabStart picks the tab shown first.
     // `match` = start of the sub-assembly name in the Onshape export
     subsystems: {
       drivetrain: { match: '6632-26-11000A', img: 'drivetrain.webp', label: 'Drivetrain', blurb: "Swerve this year, and our first time running it. Thrifty Swerve modules with NEO Vortexes on drive and NEO 1.1s on azimuth. I picked a 6.75:1 ratio, which gets us about 15 ft/s while keeping enough torque that we don't get pushed around. The belly pan and brain pan are laser-cut 5000-series aluminium, pocketed very aggressively to save weight, on a frame of 2x1 punched aluminium tube." },
       bumpers:    { match: '6632-26-12000A', img: 'bumpers.webp', label: 'Bumpers',    blurb: 'Team 6632 competition bumpers.' },
       intake:     { match: '6632-26-32000A', img: 'intake.webp', label: 'Intake',     blurb: "A slapdown intake, mostly for durability and partly because it's simple. It sticks out of the robot, so it's the first thing everyone else hits. That's why it's polycarbonate, which takes impacts instead of bending. The rollers are our custom dead-axle rollers (more on those in the indexer) wrapped in grip tape with 1/2\" of compression, all run by a single Falcon 500. The pivot is chain and sprocket on a jackshaft, driven by a NEO 1.1 through a custom 3:1 gearbox." ,
-        // V1 had a bottom kicker roller; V2 (the turntable above) is what we ran. Drop a V1 render in as renders/paperweight/intake-v1.webp
+        // V1 had a bottom kicker roller; V2 is what we ran. Both are turntables rendered from the same angles
         tabStart: 1, tabsLabel: 'Intake version',
         tabs: [
-          { tag: 'V1', img: null, heading: 'Intake V1',
+          { tag: 'V1', spin: { name: 'intake-v1', rings: 6 }, heading: 'Intake V1',
             blurb: "Placeholder: what V1 looked like, what the bottom kicker roller was for, and why we took it out (what broke, what got better once it was gone)." },
           { tag: 'V2', main: true }
         ] },
