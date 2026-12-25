@@ -114,7 +114,7 @@ export const robots = {
           // looping clips to come: video: 'mfg-fabrication.mp4' and 'mfg-3d-printing.mp4'
           { soon: 'Video coming soon', tag: 'Fabrication', heading: 'Fabrication', blurb: 'Placeholder: the parts we made ourselves, laser cutting included, and how the pocketing was designed for weight.' },
           { soon: 'Video coming soon', tag: '3D printing', heading: '3D printing', blurb: 'Placeholder: the PAHT-CF pulleys and other printed parts, which materials went where and why.' },
-          { tag: 'Stub rollers', heading: 'Stub rollers', blurb: 'Placeholder: our custom dead-axle rollers used in the intake and indexer, how they are built and why they beat live axles.' },
+          { tag: 'Stub rollers', img: 'mfg-stub-roller.webp', alt: 'Cross-section of a custom stub roller: printed hub, bearings and a dead axle bolted at both ends', heading: 'Stub rollers', blurb: 'Off the shelf stub rollers would cost hundreds, so we made our own for cheaper, allowing us to invest more into the things that matter most (4 Krakens lol).' },
           { tag: 'Gearboxes', img: 'mfg-gearbox.webp', alt: 'Render of a custom gearbox: motor, spur gears and hex shaft between pocketed plates', heading: 'Gearboxes', blurb: 'This year for some parts of the robot we used custom designed speed reducers for cost savings and better packaging.' }
         ] },
       // the same switch for the code: one tab per feature, each with its own clip (video: 'sw-shooter-map.mp4')
