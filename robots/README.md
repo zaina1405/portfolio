@@ -25,6 +25,8 @@ All optional, all set in `robots.js`. Media paths are relative to the robot's `r
   and the `build` step uses it for Electrical/Manufacturing. A tab with `main: true` shows the step's own render or
   turntable; any other tab shows its `img` or `video`, or a "Render coming soon" card until you add one.
   Add a tab for a new topic and it just appears.
+  `spin: { name: 'intake-v1', rings: 6 }` on a tab gives it its own turntable from `spin/<name>/` (36 frames per height).
+  Flipping between two turntables keeps the angle and height you were looking from.
 - **Software / features** (`features.items`): text on one side, a video or image on the other, alternating sides.
   `media: { video: 'clip.mp4', poster: 'clip.jpg' }` or `media: { img: 'shot.webp' }`. No media = placeholder card.
 - **See-through clips**: add `safari: 'clip.webp'` (animated) and `poster` next to a tab's `video: 'clip.webm'`. Safari can't

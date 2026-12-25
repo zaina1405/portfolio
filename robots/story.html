@@ -76,7 +76,7 @@
 
   /* ---------- tabs: flip a step between versions (V1/V2) or between stills (electrical/manufacturing) ---------- */
   .stage figure > canvas, .stage figure > .fbar, .stage figure > img, .stage figure > video, .stage figure > .ph, .stage figure > .vid { transition:opacity .5s ease, transform .45s cubic-bezier(.2,.7,.2,1); }
-  .stage figure.alt > canvas, .stage figure.alt > .fbar, .stage figure.alt > img, .stage figure.alt > video, .stage figure.alt > .ph, .stage figure.alt > .vid { opacity:0; pointer-events:none; }
+  .stage figure.alt > canvas, .stage figure.alt:not(.spun) > .fbar, .stage figure.alt > img, .stage figure.alt > video, .stage figure.alt > .ph, .stage figure.alt > .vid { opacity:0; pointer-events:none; }
   .stage .tl { position:absolute; inset:0; opacity:0; pointer-events:none; transition:opacity .5s ease; display:grid; place-items:center; }
   .stage .tl.on { opacity:1; pointer-events:auto; }
   .stage figure:not(.on) .tl { pointer-events:none; }
@@ -433,8 +433,9 @@ new IntersectionObserver((es, obs) => { if (es[0].isIntersecting) { obs.disconne
 // paths are relative to this robot's renders folder unless they start with / or ../
 // Safari and every iOS browser can't show a transparent webm, so clips there use an animated webp instead
 const webkit = /iPad|iPhone|iPod/.test(navigator.userAgent) || /^((?!chrome|chromium|android|edg|firefox).)*safari/i.test(navigator.userAgent);
-const clips = []; let storyOn = false;
+const clips = [], tabT = []; let storyOn = false;
 function syncClips() {
+  syncTabSpins();
   clips.forEach(c => {
     const fig = c.el.closest('figure'), tab = c.el.closest('.tl'), picked = storyOn && (!tab || tab.classList.contains('on'));
     const on = picked && fig.classList.contains('on'), next = picked && fig.previousElementSibling && fig.previousElementSibling.classList.contains('on');
@@ -446,6 +447,16 @@ function syncClips() {
     if (!c.m || on === c.on) return; c.on = on;
     if (webkit) c.m.style.visibility = on ? '' : 'hidden';
     else if (on) { c.m.currentTime = 0; c.m.play().catch(() => {}); } else c.m.pause();
+  });
+}
+// turntables that live in a tab (intake V1): only the one you're looking at turns. It loads shortly after its step
+// comes up, so flipping to it is instant, and is freed again when you scroll on.
+function syncTabSpins() {
+  tabT.forEach(a => {
+    const here = storyOn && a.fig.classList.contains('on'), shown = here && a.layer.classList.contains('on');
+    a.t.active = shown; if (a.main) a.main.active = here && !shown;
+    clearTimeout(a.wait);
+    if (shown) { a.t.load(); a.t.need = true; } else if (!here) a.t.unload(); else a.wait = setTimeout(a.t.load, 1500);
   });
 }
 const at = p => /^(\/|\.\.\/|https?:)/.test(p) ? p : dir + p;
@@ -473,11 +484,16 @@ function media(m, label, o = {}) {
 // ---------- tabs: one step that flips between versions (V1/V2) or between stills ----------
 // A tab with main: true shows the step's own render/turntable; any other tab shows its own img/video (or a placeholder).
 // Text cross-fades: each tab can override heading and blurb.
-function tabbed(fig, step, s) {
+function tabbed(fig, step, s, main) {
   const tabs = s.tabs;
   if (!tabs.some(t => t.main)) fig.innerHTML = '';
   const layers = tabs.map(t => { if (t.main) return null;
-    const l = document.createElement('div'); l.className = 'tl'; l.appendChild(media(t, t.heading || t.tag)); fig.appendChild(l); return l; });
+    const l = document.createElement('div'); l.className = 'tl'; fig.appendChild(l);
+    if (t.spin) { const c = document.createElement('canvas'); c.width = 960; c.height = 600; c.setAttribute('role', 'img'); c.setAttribute('aria-label', t.heading || t.tag); l.appendChild(c);
+      tabT.push({ fig, layer: l, main, tab: t, t: partSpin(fig, c, t.spin.name, t.spin.rings) }); }
+    else l.appendChild(media(t, t.heading || t.tag));
+    return l; });
+  const spinOf = t => t && (t.main ? main : (tabT.find(a => a.tab === t) || {}).t);
   const h2 = step.querySelector('h2'), p = step.querySelector('p');
   const body = document.createElement('div'); body.className = 'tbody'; step.insertBefore(body, p); body.append(p);
   const row = document.createElement('div'); row.className = 'tabs-row';
@@ -492,10 +508,14 @@ function tabbed(fig, step, s) {
   step.appendChild(row);
   const fill = t => { h2.textContent = t.heading || s.label; h2.classList.toggle('long', h2.textContent.length > 10); p.textContent = t.blurb ?? s.blurb ?? ''; };
   let cur = -1, timer;
-  function show(j, instant) { if (j === cur) return; cur = j; const t = tabs[j];
+  function show(j, instant) { if (j === cur) return;
+    const t = tabs[j], from = spinOf(tabs[cur]), to = spinOf(t); cur = j;
+    // flipping between two turntables keeps your angle and height, so only the part changes
+    if (from && to) { to.ang = from.ang; to.tilt = to.goal = Math.min(to.rings.length - 1, Math.round(from.goal));
+      to.touched = from.touched; to.lastUp = from.lastUp; to.tilted = from.tilted; to.vel = 0; to.need = true; to.near(); }
     btns.forEach((b, k) => { b.setAttribute('aria-selected', String(k === j)); b.tabIndex = k === j ? 0 : -1; });
     thumb.style.transform = `translateX(${j * 100}%)`;
-    fig.classList.toggle('alt', !t.main); layers.forEach((l, k) => l && l.classList.toggle('on', k === j)); syncClips();
+    fig.classList.toggle('alt', !t.main); fig.classList.toggle('spun', !!t.spin); layers.forEach((l, k) => l && l.classList.toggle('on', k === j)); syncClips();
     clearTimeout(timer);
     if (instant || reduce) { fill(t); return; }
     const newHead = (t.heading || s.label) !== h2.textContent;
@@ -511,6 +531,8 @@ function tabbed(fig, step, s) {
 }
 
 // build steps + stacked images
+// a part's turntable: every height has 36 frames
+const partSpin = (fig, c, name, rings) => turntable(c, Array(rings).fill(36), spinUrl(name), { lazy: true, zoom: 1.7, bg: getComputedStyle(document.documentElement).getPropertyValue('--bg').trim() || '#080809', onGrab: () => { fig.querySelector('.fhint').style.opacity = 0; } });
 const stage = document.getElementById('stage'), steps = document.getElementById('steps'), rail = document.getElementById('rail');
 const all = Object.assign({}, cfg.subsystems, cfg.extraSteps || {});
 const keys = (cfg.story || Object.keys(cfg.subsystems)).filter(k => all[k]), subT = [];
@@ -522,14 +544,14 @@ keys.forEach((k, i) => {
     fig.innerHTML = `<canvas width="960" height="600" role="img"></canvas><div class="fbar"><div class="mono fhint"></div><button class="mono zbtn" type="button">+ Zoom</button></div>`;
     fig.querySelector('.fhint').textContent = HINT;
     // zoom in on the part; the zoomed view follows the cursor so you can look around
-    const zb = fig.querySelector('.zbtn'), cv = fig.querySelector('canvas');
-    const setZoom = on => { fig.classList.toggle('zoom', on); zb.textContent = on ? '− Zoom' : '+ Zoom'; if (!on) cv.style.transformOrigin = ''; };
+    const zb = fig.querySelector('.zbtn');
+    const setZoom = on => { fig.classList.toggle('zoom', on); zb.textContent = on ? '− Zoom' : '+ Zoom'; if (!on) fig.querySelectorAll('canvas').forEach(c => { c.style.transformOrigin = ''; }); };
     zb.addEventListener('click', () => setZoom(!fig.classList.contains('zoom')));
-    cv.addEventListener('dblclick', () => setZoom(!fig.classList.contains('zoom')));
-    cv.addEventListener('pointermove', e => { if (!fig.classList.contains('zoom') || e.buttons) return; const r = fig.getBoundingClientRect();
+    fig.addEventListener('dblclick', e => e.target.matches('canvas') && setZoom(!fig.classList.contains('zoom')));
+    fig.addEventListener('pointermove', e => { const cv = e.target; if (!cv.matches('canvas') || !fig.classList.contains('zoom') || e.buttons) return; const r = fig.getBoundingClientRect();
       cv.style.transformOrigin = `${(e.clientX - r.left) / r.width * 100}% ${(e.clientY - r.top) / r.height * 100}%`; });
     const c = fig.querySelector('canvas'); c.setAttribute('aria-label', s.label);
-    subT[i] = turntable(c, Array(n3d).fill(36), spinUrl(k), { lazy: true, zoom: 1.7, bg: getComputedStyle(document.documentElement).getPropertyValue('--bg').trim() || '#080809', onGrab: () => { fig.querySelector('.fhint').style.opacity = 0; } });
+    subT[i] = partSpin(fig, c, k, n3d);
   } else fig.innerHTML = cfg.renders && s.img
     ? `<img src="${dir + s.img}" alt="${s.label}" ${i > 1 ? 'loading="lazy"' : ''}>`
     : `<div class="ph"><div><span class="mono">Render coming soon</span><b></b></div></div>`;
@@ -543,7 +565,7 @@ keys.forEach((k, i) => {
   steps.appendChild(step);
   // a looping clip in place of the still (needs no turntable for this step)
   if (s.video && !n3d) { fig.innerHTML = ''; fig.appendChild(media({ video: s.video, poster: s.poster, alt: s.label }, s.label)); }
-  if (s.tabs && s.tabs.length) tabbed(fig, step, s);
+  if (s.tabs && s.tabs.length) tabbed(fig, step, s, subT[i]);
   const a = document.createElement('a'); a.href = '#' + k; a.innerHTML = `<i></i>${s.label}`; rail.appendChild(a);
 });
 // ---------- software / features: alternating text and media rows ----------
@@ -582,8 +604,9 @@ function pickStep(){ const h = innerHeight; let i = cur;
   while (i > 0 && arts[i].getBoundingClientRect().top > h * 0.65) i--;
   if (i !== cur) { cur = i; activate(i); } }
 addEventListener('scroll', () => requestAnimationFrame(pickStep), { passive:true });
-new IntersectionObserver(es => { const on = es[0].isIntersecting; storyOn = on; syncClips();
+new IntersectionObserver(es => { const on = es[0].isIntersecting; storyOn = on;
   subT.forEach((t, j) => { if (!t) return; if (on && j === cur) { t.active = true; t.load(); t.need = true; } else if (!on) { t.active = false; t.unload(); } });
+  syncClips();
 }, { rootMargin:'300px 0px' }).observe(document.querySelector('.story'));
 
 // hero: robot rises and shrinks a little as you scroll, name fades
