@@ -111,8 +111,10 @@ export const robots = {
       // still renders you flip between, one tab per topic; img: 'mfg-gearbox.webp' etc., or video: 'clip.mp4'
       manufacturing: { label: 'Manufacturing', tabsLabel: 'Manufacturing topic',
         tabs: [
-          // looping clips to come: video: 'mfg-fabrication.mp4' and 'mfg-3d-printing.mp4'
-          { soon: 'Video coming soon', tag: 'Fabrication', heading: 'Fabrication', blurb: 'Placeholder: the parts we made ourselves, laser cutting included, and how the pocketing was designed for weight.' },
+          // see-through clips: video (webm with alpha), safari (animated webp), poster (still for people with animations off)
+          { tag: 'Fabrication', video: 'mfg-laser-cutting.webm', safari: 'mfg-laser-cutting-safari.webp', poster: 'mfg-laser-cutting-still.webp',
+            alt: 'Animation of the belly pan and shooter side plate being laser cut from aluminum', heading: 'Fabrication',
+            blurb: 'This year we were fortunate enough to be able to laser cut our plates because of a sponsor. Other than basic tools and milling, our entire robot was laser cut out of 5000 series aluminum plates.' },
           { soon: 'Video coming soon', tag: '3D printing', heading: '3D printing', blurb: 'Placeholder: the PAHT-CF pulleys and other printed parts, which materials went where and why.' },
           { tag: 'Stub rollers', img: 'mfg-stub-roller.webp', alt: 'Cross-section of a custom stub roller: printed hub, bearings and a dead axle bolted at both ends', heading: 'Stub rollers', blurb: 'Off the shelf stub rollers would cost hundreds, so we made our own for cheaper, allowing us to invest more into the things that matter most (4 Krakens lol).' },
           { tag: 'Gearboxes', img: 'mfg-gearbox.webp', alt: 'Render of a custom gearbox: motor, spur gears and hex shaft between pocketed plates', heading: 'Gearboxes', blurb: 'This year for some parts of the robot we used custom designed speed reducers for cost savings and better packaging.' }

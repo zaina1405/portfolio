@@ -27,6 +27,8 @@ All optional, all set in `robots.js`. Media paths are relative to the robot's `r
   Add a tab for a new topic and it just appears.
 - **Software / features** (`features.items`): text on one side, a video or image on the other, alternating sides.
   `media: { video: 'clip.mp4', poster: 'clip.jpg' }` or `media: { img: 'shot.webp' }`. No media = placeholder card.
+- **See-through clips**: add `safari: 'clip.webp'` (animated) and `poster` next to a tab's `video: 'clip.webm'`. Safari can't
+  show transparent webm, so it gets the webp. They only load and play while their tab is showing.
 - **Videos**: `heroVideo` puts a looping clip behind the hero, and `video` on any step replaces its still.
 
 ## Background videos anywhere

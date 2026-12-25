@@ -84,6 +84,7 @@
   .stage .tl img { width:100%; height:100%; object-fit:contain; padding:8vh 3vw 22vh; }
   .stage .vid { position:absolute; inset:8vh 3vw 22vh; }
   .stage .tl .vid { inset:8vh 3vw 22vh; }
+  .stage .vid.clip > * { display:block; width:100%; height:100%; object-fit:contain; padding:0; }
   .tbody { transition:opacity .22s ease, transform .22s ease; }
   .tbody.fade { opacity:0; transform:translateY(6px); }
   .step h2.fade { opacity:0; }
@@ -430,10 +431,31 @@ new IntersectionObserver((es, obs) => { if (es[0].isIntersecting) { obs.disconne
 
 // ---------- media slots: a still, a video or a "coming soon" card ----------
 // paths are relative to this robot's renders folder unless they start with / or ../
+// Safari and every iOS browser can't show a transparent webm, so clips there use an animated webp instead
+const webkit = /iPad|iPhone|iPod/.test(navigator.userAgent) || /^((?!chrome|chromium|android|edg|firefox).)*safari/i.test(navigator.userAgent);
+const clips = []; let storyOn = false;
+function syncClips() {
+  clips.forEach(c => {
+    const fig = c.el.closest('figure'), tab = c.el.closest('.tl'), picked = storyOn && (!tab || tab.classList.contains('on'));
+    const on = picked && fig.classList.contains('on'), next = picked && fig.previousElementSibling && fig.previousElementSibling.classList.contains('on');
+    if ((on || next) && !c.m) {   // start loading one step early
+      if (webkit) { c.m = new Image(); c.m.alt = c.label; c.m.src = c.safari; }
+      else { c.m = document.createElement('video'); c.m.muted = c.m.loop = c.m.playsInline = true; c.m.preload = 'auto'; c.m.setAttribute('aria-label', c.label); c.m.src = c.video; }
+      c.el.appendChild(c.m);
+    }
+    if (!c.m || on === c.on) return; c.on = on;
+    if (webkit) c.m.style.visibility = on ? '' : 'hidden';
+    else if (on) { c.m.currentTime = 0; c.m.play().catch(() => {}); } else c.m.pause();
+  });
+}
 const at = p => /^(\/|\.\.\/|https?:)/.test(p) ? p : dir + p;
 function media(m, label, o = {}) {
   const el = document.createElement('div');
-  if (m && m.video) {   // plays through js/bg-video.js: loads near the screen, pauses off it
+  if (m && m.video && m.safari) {   // see-through clip: only loads and plays while its step and tab are the ones showing
+    el.className = 'vid clip';
+    if (reduce) { const im = new Image(); im.src = at(m.poster); im.alt = m.alt || label; el.appendChild(im); }
+    else clips.push({ el, video: at(m.video), safari: at(m.safari), label: m.alt || label });
+  } else if (m && m.video) {   // plays through js/bg-video.js: loads near the screen, pauses off it
     el.className = 'vid'; el.dataset.bgVideo = [].concat(m.video).map(at).join(', ');
     if (m.poster) el.dataset.poster = at(m.poster);
     el.dataset.dim = String(m.dim ?? 0); el.dataset.fit = m.fit || o.fit || 'contain';
@@ -473,7 +495,7 @@ function tabbed(fig, step, s) {
   function show(j, instant) { if (j === cur) return; cur = j; const t = tabs[j];
     btns.forEach((b, k) => { b.setAttribute('aria-selected', String(k === j)); b.tabIndex = k === j ? 0 : -1; });
     thumb.style.transform = `translateX(${j * 100}%)`;
-    fig.classList.toggle('alt', !t.main); layers.forEach((l, k) => l && l.classList.toggle('on', k === j));
+    fig.classList.toggle('alt', !t.main); layers.forEach((l, k) => l && l.classList.toggle('on', k === j)); syncClips();
     clearTimeout(timer);
     if (instant || reduce) { fill(t); return; }
     const newHead = (t.heading || s.label) !== h2.textContent;
@@ -550,7 +572,7 @@ const figs = [...stage.querySelectorAll('figure')], arts = [...steps.children], 
 function activate(i){ figs.forEach((f,j) => f.classList.toggle('on', j === i));
   subT.forEach((t, j) => { if (!t) return; t.active = j === i; if (j === i) { t.load(); t.need = true; } else if (j !== i + 1) t.unload(); });
   if (subT[i + 1]) setTimeout(() => subT[i + 1] && subT[i + 1].load(), 2500); // warm the next one
-  arts.forEach((a,j) => a.classList.toggle('on', j === i)); links.forEach((a,j) => a.classList.toggle('on', j === i)); }
+  arts.forEach((a,j) => a.classList.toggle('on', j === i)); links.forEach((a,j) => a.classList.toggle('on', j === i)); syncClips(); }
 activate(0);
 // pick the step from scroll position, with some slack, so a small nudge past a boundary doesn't flip the picture:
 // moving on needs the next step's top above 35% of the screen, going back needs this step's top below 65%
@@ -560,7 +582,7 @@ function pickStep(){ const h = innerHeight; let i = cur;
   while (i > 0 && arts[i].getBoundingClientRect().top > h * 0.65) i--;
   if (i !== cur) { cur = i; activate(i); } }
 addEventListener('scroll', () => requestAnimationFrame(pickStep), { passive:true });
-new IntersectionObserver(es => { const on = es[0].isIntersecting;
+new IntersectionObserver(es => { const on = es[0].isIntersecting; storyOn = on; syncClips();
   subT.forEach((t, j) => { if (!t) return; if (on && j === cur) { t.active = true; t.load(); t.need = true; } else if (!on) { t.active = false; t.unload(); } });
 }, { rootMargin:'300px 0px' }).observe(document.querySelector('.story'));
 
