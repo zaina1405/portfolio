@@ -87,18 +87,19 @@ export const robots = {
     //   heroVideo: { video: ['clip.webm', 'clip.mp4'], poster: 'clip.jpg', dim: 0.6 }   looping video behind the hero turntable
     //   on any step: video: 'clip.mp4' (+ poster)                                         a looping clip instead of the still
     //   on any step: tabs: [...]                                                           a switch under the text, see intake, manufacturing and software
-    //     each tab: { tag, main?, img?, video?, heading?, blurb? }. main: true shows the step's own render/turntable.
-    //     Tabs with no img/video show a "Render coming soon" card. tabStart picks the tab shown first.
+    //     each tab: { tag, main?, spin?, img?, video?, heading?, blurb? }. main: true shows the step's own render/turntable.
+    //     spin: { name, rings } is a second turntable from renders/.../spin/<name>/. Flipping between two keeps the angle.
+    //     Tabs with no spin/img/video show a "Render coming soon" card. tabStart picks the tab shown first.
     // `match` = start of the sub-assembly name in the Onshape export
     subsystems: {
       drivetrain: { match: '6632-26-11000A', img: 'drivetrain.webp', label: 'Drivetrain', blurb: "Swerve this year, and our first time running it. Thrifty Swerve modules with NEO Vortexes on drive and NEO 1.1s on azimuth. I picked a 6.75:1 ratio, which gets us about 15 ft/s while keeping enough torque that we don't get pushed around. The belly pan and brain pan are laser-cut 5000-series aluminium, pocketed very aggressively to save weight, on a frame of 2x1 punched aluminium tube." },
       bumpers:    { match: '6632-26-12000A', img: 'bumpers.webp', label: 'Bumpers',    blurb: 'Team 6632 competition bumpers.' },
       intake:     { match: '6632-26-32000A', img: 'intake.webp', label: 'Intake',     blurb: "A slapdown intake, mostly for durability and partly because it's simple. It sticks out of the robot, so it's the first thing everyone else hits. That's why it's polycarbonate, which takes impacts instead of bending. The rollers are our custom dead-axle rollers (more on those in the indexer) wrapped in grip tape with 1/2\" of compression, all run by a single Falcon 500. The pivot is chain and sprocket on a jackshaft, driven by a NEO 1.1 through a custom 3:1 gearbox." ,
-        // V1 had a bottom kicker roller; V2 (the turntable above) is what we ran. Drop a V1 render in as renders/paperweight/intake-v1.webp
+        // V1 had a bottom kicker roller; V2 is what we ran. Both are turntables rendered from the same angles
         tabStart: 1, tabsLabel: 'Intake version',
         tabs: [
-          { tag: 'V1', img: null, heading: 'Intake V1',
-            blurb: "Placeholder: what V1 looked like, what the bottom kicker roller was for, and why we took it out (what broke, what got better once it was gone)." },
+          { tag: 'V1', spin: { name: 'intake-v1', rings: 6 }, heading: 'Intake V1',
+            blurb: "Our version 1 intake featured a powered kicker roller on the bottom. It worked really well, but some parts got damaged after field sessions and our first competition, so we decided to improve it. For V2 we removed the kicker roller and moved the motor closer to the pivot, so there's less inertia when the intake swings out. The new intake is lighter, and the motor is less stressed because it has fewer rollers to spin." },
           { tag: 'V2', main: true }
         ] },
       indexer:    { match: '6632-26-31000A', img: 'indexer.webp', label: 'Indexer',    blurb: "The shooter could fire really fast, so the indexer had to keep up. It's a conveyor of rollers that shoves balls toward the shooter, with two passive wedges and a row of vectoring wheels that line them up for the 2.5-ball-wide drum. It uses the same custom dead-axle rollers as the intake, on thinner polycarb tube, wrapped in hockey tape for grip. Zip ties stir the balls up so they don't just sit there hamster-wheeling. One Falcon 500 runs the whole thing through PAHT-CF pulleys and HTD5 belts." },
@@ -108,14 +109,16 @@ export const robots = {
     },
     // story-only steps that aren't CAD sub-assemblies
     extraSteps: {
-      // still renders you flip between, one tab per topic; img: 'mfg-laser.webp' etc. once the pictures exist
+      // still renders you flip between, one tab per topic; img: 'mfg-gearbox.webp' etc., or video: 'clip.mp4'
       manufacturing: { label: 'Manufacturing', tabsLabel: 'Manufacturing topic',
         tabs: [
-          { tag: 'Machining', heading: 'Machining', blurb: 'Placeholder: first year machining our own parts. What we made in-house (the steel climber hooks, ...), on what machines, and what we learned.' },
-          { tag: 'Laser cutting', heading: 'Laser cutting', blurb: 'Placeholder: the laser-cut 5000-series belly pan and brain pan, plates and polycarb, and how the pocketing was designed for weight.' },
-          { tag: '3D printing', heading: '3D printing', blurb: 'Placeholder: the PAHT-CF pulleys and other printed parts, which materials went where and why.' },
-          { tag: 'Stub rollers', heading: 'Stub rollers', blurb: 'Placeholder: our custom dead-axle rollers used in the intake and indexer, how they are built and why they beat live axles.' },
-          { tag: 'Gearboxes', heading: 'Gearboxes', blurb: 'Placeholder: the custom gearboxes, like the 3:1 intake pivot and the 1500:1 hood reduction, and how they were designed.' }
+          // see-through clips: video (webm with alpha), safari (animated webp), poster (still for people with animations off)
+          { tag: 'Fabrication', video: 'mfg-laser-cutting.webm', safari: 'mfg-laser-cutting-safari.webp', poster: 'mfg-laser-cutting-still.webp',
+            alt: 'Animation of the belly pan and shooter side plate being laser cut from aluminum', heading: 'Fabrication',
+            blurb: 'This year we were fortunate enough to be able to laser cut our plates because of a sponsor. Other than basic tools and milling, our entire robot was laser cut out of 5000 series aluminum plates.' },
+          { tag: '3D printing', video: 'mfg-3d-printing.webm', safari: 'mfg-3d-printing-safari.webp', poster: 'mfg-3d-printing-still.webp', alt: 'Nine belt pulleys being 3D printed in black filament', heading: '3D printing', blurb: 'Placeholder: the PAHT-CF pulleys and other printed parts, which materials went where and why.' },
+          { tag: 'Stub rollers', img: 'mfg-stub-roller.webp', alt: 'Cross-section of a custom stub roller: printed hub, bearings and a dead axle bolted at both ends', heading: 'Stub rollers', blurb: 'Off the shelf stub rollers would cost hundreds, so we made our own for cheaper, allowing us to invest more into the things that matter most (4 Krakens lol).' },
+          { tag: 'Gearboxes', img: 'mfg-gearbox.webp', alt: 'Render of a custom gearbox: motor, spur gears and hex shaft between pocketed plates', heading: 'Gearboxes', blurb: 'This year for some parts of the robot we used custom designed speed reducers for cost savings and better packaging.' }
         ] },
       // the same switch for the code: one tab per feature, each with its own clip (video: 'sw-shooter-map.mp4')
       software: { label: 'Software', tabsLabel: 'Software feature',
