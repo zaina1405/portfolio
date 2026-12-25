@@ -108,14 +108,14 @@ export const robots = {
     },
     // story-only steps that aren't CAD sub-assemblies
     extraSteps: {
-      // still renders you flip between, one tab per topic; img: 'mfg-laser.webp' etc. once the pictures exist
+      // still renders you flip between, one tab per topic; img: 'mfg-gearbox.webp' etc., or video: 'clip.mp4'
       manufacturing: { label: 'Manufacturing', tabsLabel: 'Manufacturing topic',
         tabs: [
-          { tag: 'Machining', heading: 'Machining', blurb: 'Placeholder: first year machining our own parts. What we made in-house (the steel climber hooks, ...), on what machines, and what we learned.' },
-          { tag: 'Laser cutting', heading: 'Laser cutting', blurb: 'Placeholder: the laser-cut 5000-series belly pan and brain pan, plates and polycarb, and how the pocketing was designed for weight.' },
-          { tag: '3D printing', heading: '3D printing', blurb: 'Placeholder: the PAHT-CF pulleys and other printed parts, which materials went where and why.' },
+          // looping clips to come: video: 'mfg-fabrication.mp4' and 'mfg-3d-printing.mp4'
+          { soon: 'Video coming soon', tag: 'Fabrication', heading: 'Fabrication', blurb: 'Placeholder: the parts we made ourselves, laser cutting included, and how the pocketing was designed for weight.' },
+          { soon: 'Video coming soon', tag: '3D printing', heading: '3D printing', blurb: 'Placeholder: the PAHT-CF pulleys and other printed parts, which materials went where and why.' },
           { tag: 'Stub rollers', heading: 'Stub rollers', blurb: 'Placeholder: our custom dead-axle rollers used in the intake and indexer, how they are built and why they beat live axles.' },
-          { tag: 'Gearboxes', heading: 'Gearboxes', blurb: 'Placeholder: the custom gearboxes, like the 3:1 intake pivot and the 1500:1 hood reduction, and how they were designed.' }
+          { tag: 'Gearboxes', img: 'mfg-gearbox.webp', alt: 'Render of a custom gearbox: motor, spur gears and hex shaft between pocketed plates', heading: 'Gearboxes', blurb: 'This year for some parts of the robot we used custom designed speed reducers for cost savings and better packaging.' }
         ] },
       // the same switch for the code: one tab per feature, each with its own clip (video: 'sw-shooter-map.mp4')
       software: { label: 'Software', tabsLabel: 'Software feature',
