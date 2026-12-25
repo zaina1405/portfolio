@@ -99,7 +99,7 @@ export const robots = {
         tabStart: 1, tabsLabel: 'Intake version',
         tabs: [
           { tag: 'V1', spin: { name: 'intake-v1', rings: 6 }, heading: 'Intake V1',
-            blurb: "Placeholder: what V1 looked like, what the bottom kicker roller was for, and why we took it out (what broke, what got better once it was gone)." },
+            blurb: "Our version 1 intake featured a powered kicker roller on the bottom. It worked really well, but some parts got damaged after field sessions and our first competition, so we decided to improve it. For V2 we removed the kicker roller and moved the motor closer to the pivot, so there's less inertia when the intake swings out. The new intake is lighter, and the motor is less stressed because it has fewer rollers to spin." },
           { tag: 'V2', main: true }
         ] },
       indexer:    { match: '6632-26-31000A', img: 'indexer.webp', label: 'Indexer',    blurb: "The shooter could fire really fast, so the indexer had to keep up. It's a conveyor of rollers that shoves balls toward the shooter, with two passive wedges and a row of vectoring wheels that line them up for the 2.5-ball-wide drum. It uses the same custom dead-axle rollers as the intake, on thinner polycarb tube, wrapped in hockey tape for grip. Zip ties stir the balls up so they don't just sit there hamster-wheeling. One Falcon 500 runs the whole thing through PAHT-CF pulleys and HTD5 belts." },
