@@ -27,7 +27,8 @@ const VERSIONS = {
 };
 
 // ---------- trash ----------
-// Scripted: no model runs on this page. label/conf are what the screen shows; `unsure` shows the "not confident = landfill" rule.
+// Scripted: no model runs on this page. label/conf/guess: what the small model on the Pi thinks. object/cloud: what the cloud
+// model answers, which picks the bin (the --cloud mode of sort_demo.py). `unsure`: the cloud can't tell either, so landfill.
 const std = (color, roughness = .5, metalness = 0, more = {}) => new THREE.MeshStandardMaterial({ color, roughness, metalness, side: THREE.DoubleSide, ...more });
 const lathe = (pts, mat, seg = 32) => new THREE.Mesh(new THREE.LatheGeometry(pts.map(p => new THREE.Vector2(...p)), seg), mat);   // axis along y, so bottles and cans lie on their side
 const crumple = (geo, amount, seed) => { const p = geo.attributes.position, v = V();
@@ -35,35 +36,35 @@ const crumple = (geo, amount, seed) => { const p = geo.attributes.position, v = 
     v.multiplyScalar(1 + n * amount); p.setXYZ(i, v.x, v.y, v.z); } geo.computeVertexNormals(); return geo; };
 const group = (...m) => { const g = new THREE.Group(); g.add(...m); return g; };
 const TRASH = [
-  { bin: 'recycling', name: 'aluminum can', label: 'METAL', conf: .94, r: 17, make: () => group(
+  { bin: 'recycling', name: 'aluminum can', label: 'METAL', conf: .94, guess: 'recycling', object: 'aluminum or steel can', cloud: .98, r: 17, make: () => group(
       lathe([[0, -30], [13, -30], [17, -26], [17, 25], [13, 30], [12, 29], [0, 28]], std('#d0342c', .3, .65)),
       lathe([[17.2, -6], [17.2, 6]], std('#f4f4f4', .35, .4)), lathe([[13.1, 30.1], [12, 29.2], [0, 28.3]], std('#d5d9de', .25, .9))) },
-  { bin: 'recycling', name: 'plastic bottle', label: 'PLASTIC', conf: .91, r: 15, make: () => group(
+  { bin: 'recycling', name: 'plastic bottle', label: 'PLASTIC', conf: .91, guess: 'recycling', object: 'plastic bottle', cloud: .97, r: 15, make: () => group(
       lathe([[0, -38], [14, -38], [15, -35], [14, -20], [15, -18], [15, 12], [6, 27], [6, 33]], new THREE.MeshStandardMaterial({ color: '#bfe3f5', roughness: .08, transparent: true, opacity: .5, side: THREE.DoubleSide })),
       lathe([[15.3, -12], [15.3, 6]], std('#2b7de9', .5)), lathe([[7, 29], [7, 38], [0, 38]], std('#f2f2f2', .4))) },
-  { bin: 'recycling', name: 'crumpled paper', label: 'PAPER', conf: .88, r: 21, make: () => new THREE.Mesh(crumple(new THREE.IcosahedronGeometry(22, 5), .17, 2), std('#f7f5ee', .9)) },
-  { bin: 'recycling', name: 'cardboard box', label: 'CARDBOARD', conf: .96, r: 16, make: () => group(
+  { bin: 'recycling', name: 'crumpled paper', label: 'BIODEGRADABLE', conf: .58, guess: 'organics', object: 'crumpled paper', cloud: .93, r: 21, make: () => new THREE.Mesh(crumple(new THREE.IcosahedronGeometry(22, 5), .17, 2), std('#f7f5ee', .9)) },
+  { bin: 'recycling', name: 'cardboard box', label: 'CARDBOARD', conf: .96, guess: 'recycling', object: 'cardboard box', cloud: .97, r: 16, make: () => group(
       new THREE.Mesh(new THREE.BoxGeometry(46, 36, 32), std('#b98a56', .9)), new THREE.Mesh(new THREE.BoxGeometry(46.6, 8, 32.6), std('#d8b98a', .6))) },
-  { bin: 'organics', name: 'banana peel', label: 'BIODEGRADABLE', conf: .92, r: 8, make: () => { const g = new THREE.Group();
+  { bin: 'organics', name: 'banana peel', label: 'BIODEGRADABLE', conf: .92, guess: 'organics', object: 'fruit scraps', cloud: .98, r: 8, make: () => { const g = new THREE.Group();
       for (let i = 0; i < 4; i++) { const a = i * Math.PI / 2 + .3, c = Math.cos(a), s = Math.sin(a);
         const curve = new THREE.CatmullRomCurve3([V(0, 0, 20), V(c * 7, s * 7, 17), V(c * 20, s * 20, 3), V(c * 36, s * 36, -5), V(c * 46, s * 46, -3)]);
         const geo = new THREE.TubeGeometry(curve, 20, 6.5, 8), p = geo.attributes.position, v = V();
         for (let k = 0; k < p.count; k++) { const u = Math.floor(k / 9) / 20, mid = curve.getPoint(u); v.fromBufferAttribute(p, k).sub(mid).multiplyScalar(u > .9 ? .35 : 1); v.z *= .4; v.add(mid); p.setXYZ(k, v.x, v.y, v.z); }
         geo.computeVertexNormals(); g.add(new THREE.Mesh(geo, std(i % 2 ? '#f2c928' : '#ecbd1c', .6))); }
       const stem = new THREE.Mesh(new THREE.CylinderGeometry(2.4, 4, 13, 10), std('#7a5a1e', .8)); stem.rotation.x = Math.PI / 2; stem.position.z = 24; g.add(stem); return g; } },
-  { bin: 'organics', name: 'apple core', label: 'BIODEGRADABLE', conf: .89, r: 16, make: () => group(
+  { bin: 'organics', name: 'apple core', label: 'BIODEGRADABLE', conf: .89, guess: 'organics', object: 'fruit scraps', cloud: .96, r: 16, make: () => group(
       lathe([[2, -24], [13, -23], [17, -17], [14, -11]], std('#c62828', .4)), lathe([[14, -11], [8, -5], [7, 2], [9, 8], [14, 12]], std('#f3e3b3', .7)),
       lathe([[14, 12], [17, 17], [13, 23], [2, 21]], std('#c62828', .4)), lathe([[1.4, 20], [1.2, 33], [0, 33]], std('#5d4020', .9), 8)) },
-  { bin: 'landfill', name: 'chip bag', label: 'LANDFILL', conf: .84, r: 9, make: () => { const geo = new THREE.BoxGeometry(50, 66, 2, 16, 20, 1), p = geo.attributes.position;
+  { bin: 'landfill', name: 'chip bag', label: 'PLASTIC', conf: .67, guess: 'recycling', object: 'chip bag', cloud: .95, r: 9, make: () => { const geo = new THREE.BoxGeometry(50, 66, 2, 16, 20, 1), p = geo.attributes.position;
       for (let i = 0; i < p.count; i++) { const x = p.getX(i) / 25, y = p.getY(i) / 33, z = Math.sign(p.getZ(i)); p.setZ(i, z * (.6 + 9 * (1 - x * x) ** .6 * (1 - y ** 4)) + 1.4 * Math.sin(x * 9 + y * 5) * (1 - y * y)); }
       geo.computeVertexNormals(); const band = new THREE.Mesh(new THREE.CircleGeometry(13, 32), std('#ffd23e', .4)); band.position.z = 12.2; return group(new THREE.Mesh(geo, std('#7b2cbf', .28, .45)), band); } },
-  { bin: 'landfill', name: 'mystery item', label: 'PLASTIC', conf: .41, unsure: true, r: 20, make: () => group(
+  { bin: 'landfill', name: 'mystery item', label: 'PLASTIC', conf: .54, guess: 'recycling', object: 'something else', cloud: .38, unsure: true, r: 20, make: () => group(
       new THREE.Mesh(crumple(new THREE.TorusKnotGeometry(12, 5.5, 90, 10), .05, 5), std('#ff5fa2', .35)), new THREE.Mesh(new THREE.BoxGeometry(16, 16, 16), std('#3ad1c2', .5))) },
 ];
 
 // ---------- page ----------
 const root = document.getElementById('sbin'), $ = s => root.querySelector(s);
-const canvas = $('canvas.sb-gl'), feed = $('.sb-feed'), over = $('.sb-over'), lcd = $('.sb-lcd canvas'), btn = $('.sb-drop'), live = $('.sb-live'), empty = $('.sb-empty');
+const canvas = $('canvas.sb-gl'), stage = $('.sb-stage'), feed = $('.sb-feed'), over = $('.sb-over'), lcd = $('.sb-lcd canvas'), btn = $('.sb-drop'), live = $('.sb-live'), empty = $('.sb-empty');
 const tabs = [...root.querySelectorAll('[data-v]')], notes = [...root.querySelectorAll('[data-note]')];
 const calm = matchMedia('(prefers-reduced-motion: reduce)').matches;
 
@@ -83,13 +84,13 @@ function start() {
   Object.assign(sun.shadow.camera, { left: -340, right: 340, top: 380, bottom: -340, near: 100, far: 1500 });
   const rim = new THREE.DirectionalLight('#9db8ff', .45); rim.position.set(-500, 400, 300);
   scene.add(sun, sun.target, rim);
-  const floor = new THREE.Mesh(new THREE.CircleGeometry(430, 96), new THREE.MeshStandardMaterial({ color: '#15161a', roughness: .85 }));
-  floor.position.z = -5.4; floor.receiveShadow = true; scene.add(floor);
+  const floor = new THREE.Mesh(new THREE.CircleGeometry(430, 96), new THREE.MeshStandardMaterial({ color: '#1b1c21', roughness: .85 }));
+  floor.position.z = -5.4; floor.receiveShadow = true; floor.visible = false; scene.add(floor);   // only the webcam sees the table
 
   const cam = new THREE.PerspectiveCamera(30, 1, 20, 6000); cam.up.copy(Z);
-  const orbit = new OrbitControls(cam, canvas);
+  const orbit = new OrbitControls(cam, stage);
   orbit.enableZoom = false; orbit.enablePan = false; orbit.enableDamping = true; orbit.maxPolarAngle = rad(88); orbit.minPolarAngle = rad(12);
-  canvas.style.touchAction = 'pan-y';   // swiping up and down on a phone still scrolls the page
+  stage.style.touchAction = 'pan-y';   // swiping up and down on a phone still scrolls the page
   const webcam = new THREE.PerspectiveCamera(46, 16 / 9, 5, 2000); webcam.up.set(1, 0, 0);
 
   // ---------- load a version ----------
@@ -206,8 +207,10 @@ function start() {
     try {
       const m = M, o = spawn(), t = o.userData; item = o;
       say('falling'); await fall(m, o);
-      say('checking', { t }); await tween(1.5);
-      say('sorting', { t }); live.textContent = t.unsure ? 'Not sure what that is, so it goes to landfill.' : `${t.name[0].toUpperCase() + t.name.slice(1)}: ${t.bin}.`; await tween(.45);
+      say('checking', { t }); await tween(1.3);
+      say('asking', { t }); await tween(1.1);
+      say('sorting', { t }); const name = t.name[0].toUpperCase() + t.name.slice(1);
+      live.textContent = t.unsure ? "Neither model is sure what that is, so it goes to landfill." : t.guess !== t.bin ? `${name}: the Pi guessed ${t.guess}, the cloud corrected it to ${t.bin}.` : `${name}: ${t.bin}.`; await tween(.6);
       await dump(m, t.bin, o); count[t.bin]++; empty.hidden = false;
       if (binned.length > 15) discard(binned.shift());
       say('idle');
@@ -242,18 +245,18 @@ function start() {
   const box = new THREE.Box3(), pt = V();
   function drawFeed() {
     const w = over.width, h = over.height, s = w / 320; cx.clearRect(0, 0, w, h);
-    const t = state.t, bin = t && (state.mode === 'sorting' ? t.bin : t.unsure ? 'landfill' : t.bin), C = bin ? BINS[bin].color : '#3a3d44';
-    if (t && item?.parent && state.mode === 'checking') {   // box around the item, from the webcam's point of view
+    const t = state.t, final = state.mode === 'sorting', bin = t && (final ? t.bin : t.guess), C = bin ? BINS[bin].color : '#3a3d44';
+    if (t && item?.parent && state.mode !== 'falling' && !(final && clock - state.since > .6)) {   // box around the item, from the webcam's point of view
       box.setFromObject(item); let a = 1, b = 1, c = -1, d = -1;
       for (let i = 0; i < 8; i++) { pt.set(i & 1 ? box.max.x : box.min.x, i & 2 ? box.max.y : box.min.y, i & 4 ? box.max.z : box.min.z).project(webcam); a = Math.min(a, pt.x); c = Math.max(c, pt.x); b = Math.min(b, pt.y); d = Math.max(d, pt.y); }
       const X = (a + 1) / 2 * w, Y = (1 - d) / 2 * h, W = (c - a) / 2 * w, H = (d - b) / 2 * h;
       cx.strokeStyle = C; cx.lineWidth = 2.5 * s; cx.strokeRect(X, Y, W, H);
-      cx.font = `600 ${11 * s}px "Red Hat Mono",monospace`; const txt = `${t.label} ${t.conf.toFixed(2)}`, tw = cx.measureText(txt).width + 8 * s;
-      const ty = Math.min(h - 16 * s, Y + H); cx.fillStyle = C; cx.fillRect(X - 1.2 * s, ty, tw, 16 * s); cx.fillStyle = '#fff'; cx.fillText(txt, X + 3 * s, ty + 12 * s); }
+      cx.font = `600 ${11 * s}px "Red Hat Mono",monospace`; const txt = final ? `${t.object} ${t.cloud.toFixed(2)}` : `${t.label} ${t.conf.toFixed(2)}`, tw = cx.measureText(txt).width + 8 * s;
+      const ty = Math.min(h - 16 * s, Y + H); cx.fillStyle = C; const tx = Math.min(X - 1.2 * s, w - tw); cx.fillRect(tx, ty, tw, 16 * s); cx.fillStyle = '#fff'; cx.fillText(txt, tx + 4 * s, ty + 12 * s); }
     cx.fillStyle = C; cx.globalAlpha = .92; cx.fillRect(0, 0, w, 24 * s); cx.globalAlpha = 1; cx.fillStyle = '#fff';
     cx.font = `700 ${13 * s}px "Red Hat Mono",monospace`; cx.fillText(bin ? bin.toUpperCase() : 'WAITING', 8 * s, 17 * s);
     cx.font = `500 ${10 * s}px "Red Hat Mono",monospace`; cx.textAlign = 'right';
-    cx.fillText(t ? `${Math.round(t.conf * 100)}% | ${state.mode}` : state.mode === 'dance' ? 'dance time' : 'no item', w - 8 * s, 16 * s); cx.textAlign = 'left';
+    cx.fillText(t ? final ? `cloud ${Math.round(t.cloud * 100)}%` : state.mode === 'asking' ? 'asking cloud' : `Pi ${Math.round(t.conf * 100)}%` : state.mode === 'dance' ? 'dance time' : 'no item', w - 8 * s, 16 * s); cx.textAlign = 'left';
   }
   // 16x2 character LCD. The smiley is the same bitmap the real one loads into its custom characters.
   const SMILEY = ['...####...', '.##....##.', '.#......#.', '#........#', '#..#..#..#', '#..#..#..#', '#........#', '#........#', '#........#', '#.#....#.#', '#..####..#', '#........#', '.#......#.', '.##....##.', '...####...', '..........'];
@@ -262,7 +265,8 @@ function start() {
     const t = state.t, pct = t && `${Math.round(t.conf * 100)}%`;
     if (state.mode === 'dance') return [1, '    Dance time!', ''];
     if (state.mode === 'checking') return [0, 'Checking...', t.label.length > 12 ? t.label : `${t.label} ${pct}`];
-    if (state.mode === 'sorting') return [0, `> ${t.bin.toUpperCase()}`, t.unsure ? `unsure: ${t.label}` : t.label.length > 12 ? t.label : `${t.label} ${pct}`];
+    if (state.mode === 'asking') return [0, 'Thinking...', 'asking cloud'];
+    if (state.mode === 'sorting') return [0, `> ${t.bin.toUpperCase()}`, t.unsure ? 'unsure' : `cloud ${Math.round(t.cloud * 100)}%`];
     const page = Math.floor((clock - state.since) / 6), n = count.recycling + count.organics + count.landfill;
     if (state.mode === 'idle' && page % 2) { const all = n ? [["I've sorted", `${n} item${n > 1 ? 's' : ''} so far!`], ...FACTS] : FACTS; return [0, ...all[(page >> 1) % all.length]]; }
     return [1, '    Ready!', '    Drop it in']; }
@@ -280,21 +284,23 @@ function start() {
   // ---------- draw ----------
   let W = 0, H = 0, R = 1;
   const size = () => { W = canvas.clientWidth; H = canvas.clientHeight; if (!W || !H) return; R = Math.min(devicePixelRatio || 1, 2); renderer.setPixelRatio(R); renderer.setSize(W, H, false);
-    cam.aspect = W / H; const phone = W < 760, dist = phone ? Math.max(1330, 1050 / cam.aspect) : Math.max(1480, 2250 / cam.aspect);
-    const at = V(0, -25, phone ? 205 : 248), from = cam.position.lengthSq() && size.done ? cam.position.clone().sub(orbit.target).normalize() : V(.62, -.62, .48).normalize();
+    cam.aspect = stage.clientWidth / stage.clientHeight; const dist = Math.max(1290, 1120 / cam.aspect);
+    const at = V(0, -25, 214), from = cam.position.lengthSq() && size.done ? cam.position.clone().sub(orbit.target).normalize() : V(.62, -.62, .48).normalize();
     orbit.target.copy(at); cam.position.copy(at).addScaledVector(from, dist); size.done = true;
     cam.updateProjectionMatrix(); orbit.update();
     for (const c of [over, lcd]) { const r = c.getBoundingClientRect(); c.width = Math.round(r.width * R); c.height = Math.round(r.height * R); } lcdKey = ''; };
-  new ResizeObserver(size).observe(canvas); document.fonts?.ready.then(() => { lcdKey = ''; });
+  const ro = new ResizeObserver(size); ro.observe(canvas); ro.observe(stage); document.fonts?.ready.then(() => { lcdKey = ''; });
   function advance(dt) { clock += dt; tick(dt); if (M) pose(M); for (const f of [...movers]) if (f(dt)) movers.delete(f); }
   function draw() {
     orbit.update();
-    renderer.setViewport(0, 0, W, H); renderer.setScissorTest(false); renderer.clear(); renderer.render(scene, cam);
-    const a = canvas.getBoundingClientRect(), b = feed.getBoundingClientRect();
-    if (M && b.width) { const x = b.left - a.left, y = a.bottom - b.bottom, hide = M.parts.cam;
-      hide.visible = false; renderer.shadowMap.autoUpdate = false; renderer.setViewport(x, y, b.width, b.height); renderer.setScissor(x, y, b.width, b.height); renderer.setScissorTest(true);
-      webcam.aspect = b.width / b.height; webcam.updateProjectionMatrix(); renderer.clear(); const bg = scene.background; scene.background = FEED_BG; renderer.render(scene, webcam); scene.background = bg;
-      hide.visible = true; renderer.shadowMap.autoUpdate = true; }
+    const a = canvas.getBoundingClientRect();
+    const view = el => { const b = el.getBoundingClientRect(), r = [b.left - a.left, a.bottom - b.bottom, b.width, b.height]; renderer.setViewport(...r); renderer.setScissor(...r); return b.width / b.height; };
+    renderer.setClearColor(0, 0);   // the webcam pass leaves its own background colour behind
+    renderer.setScissorTest(false); renderer.clear(); renderer.setScissorTest(true);
+    view(stage); renderer.render(scene, cam);
+    if (M) { const hide = M.parts.cam; hide.visible = false; floor.visible = true; scene.background = FEED_BG; renderer.shadowMap.autoUpdate = false;
+      webcam.aspect = view(feed); webcam.updateProjectionMatrix(); renderer.clear(); renderer.render(scene, webcam);
+      hide.visible = true; floor.visible = false; scene.background = null; renderer.shadowMap.autoUpdate = true; }
     drawFeed(); drawLcd();
   }
   const FEED_BG = new THREE.Color('#1a1c20');
@@ -303,7 +309,7 @@ function start() {
   new IntersectionObserver(([e]) => { const was = on; on = e.isIntersecting; if (on && !was) { last = performance.now(); requestAnimationFrame(loop); if (!want) show('v3'); }
     // sort one item by itself the first time most of the viewer is on screen
     if (on && e.intersectionRatio > .5 && !greeted && !calm) { greeted = true; setTimeout(() => { if (!busy && !binned.length) putTrash(); }, 1600); }
-  }, { threshold: [0, .5, .55] }).observe(canvas);
+  }, { threshold: [0, .5, .55] }).observe(stage);
   // ?test lets a script step the animation by hand
   if (/[?&]test\b/.test(location.search)) root.sbin = { show, advance, draw, cam, orbit, putTrash, dance, pick: n => bag.push(TRASH[n]), pause: () => { on = false; greeted = true; }, get m() { return M; }, get busy() { return busy; }, get state() { return state; }, get item() { return item; }, get binned() { return binned; } };
 }

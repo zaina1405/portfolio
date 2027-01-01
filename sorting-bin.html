@@ -10,7 +10,7 @@
 <link rel="preload" href="fonts/inter-tight-latin-wght-normal.woff2" as="font" type="font/woff2" crossorigin>
 <link rel="stylesheet" href="css/fonts.css?v=1222">
 <link rel="stylesheet" href="css/site.css?v=1222">
-<link rel="stylesheet" href="css/sorting-bin.css?v=1">
+<link rel="stylesheet" href="css/sorting-bin.css?v=2">
 <script type="importmap">{ "imports": { "three": "./robots/vendor/three/build/three.module.min.js" } }</script>
 <script>window.va = window.va || function () { (window.vaq = window.vaq || []).push(arguments); };</script>
 <script defer src="/_vercel/insights/script.js"></script>
@@ -18,7 +18,7 @@
 <link rel="icon" href="/favicon.ico" sizes="any">
 <link rel="apple-touch-icon" href="/apple-touch-icon.png">
 </head>
-<body>
+<body class="sbp">
 
 <span id="top"></span>
 <nav id="nav">
@@ -35,65 +35,101 @@
 </nav>
 
 <main>
-<section class="page-top proj-hero sb-hero">
-  <div class="wrap">
-    <a class="mono back-link rv" href="/projects">← Projects</a>
+<!-- COVER: swap the <img> for a clip with
+     <video class="bg-video" autoplay muted loop playsinline poster="images/sorting-bin.jpg"><source src="videos/sorting-bin.mp4" type="video/mp4"></video> -->
+<section class="bg-hero sb-hero">
+  <img class="bg-video" src="images/sorting-bin.jpg" alt="">
+  <div class="bg-shade"></div>
+  <div class="bg-content wrap">
+    <a class="back-link rv" href="/projects">← Projects</a>
     <h1 class="display rv">Sorting Trash Can</h1>
     <p class="proj-lede rv">Drop something on the plate. A camera works out what it is, and the plate tips it into recycling, organics or landfill.</p>
-    <div class="proj-meta rv">
-      <span class="mono">Raspberry Pi 5</span>
-      <span class="mono">YOLO vision</span>
-      <span class="mono">2-servo gimbal</span>
-      <span class="mono">Onshape · 3D-printed</span>
-      <a class="btn" href="https://github.com/zaina1405/Automatic-Sorting-trash-bin" target="_blank" rel="noopener">GitHub ↗</a>
-    </div>
+    <div class="proj-meta rv"><a class="btn" href="https://github.com/zaina1405/Automatic-Sorting-trash-bin" target="_blank" rel="noopener">GitHub ↗</a></div>
   </div>
 </section>
 
 <section class="sb" id="sbin" aria-label="Interactive 3D model of the sorting trash can">
-  <canvas class="sb-gl" aria-label="3D model of the sorting trash can. Drag to look around."></canvas>
-  <img class="sb-fallback" src="images/sorting-bin.jpg" alt="Render of the sorting trash can">
-  <div class="sb-info">
-    <div class="sb-tabs" role="group" aria-label="Version">
-      <button type="button" data-v="v1" aria-pressed="false">V1</button>
-      <button type="button" data-v="v2" aria-pressed="false">V2</button>
-      <button type="button" data-v="v3" aria-pressed="true">V3</button>
-    </div>
-    <div class="sb-note" data-note="v1" hidden><h3>Wire pushrods</h3><p>Three servos push a triangular plate around on bent wire. No single servo tips it. All three have to move together to aim at a bin.</p></div>
-    <div class="sb-note" data-note="v2" hidden><h3>Ball-joint links</h3><p>Same three servos, but the wire is now printed links with ball joints under the plate. The camera also moved up about 127 mm.</p></div>
-    <div class="sb-note" data-note="v3"><h3>Two-servo gimbal</h3><p>One servo turns the whole yoke to face a bin, the other tips the tray. One less servo, and it tips about twice as far.</p></div>
-  </div>
+  <canvas class="sb-gl" aria-hidden="true"></canvas>
+  <div class="sb-stage" role="img" aria-label="3D model of the sorting trash can. Drag to turn it."><img class="sb-fallback" src="images/sorting-bin.jpg" alt=""></div>
   <div class="sb-go">
     <p class="sb-live" aria-live="polite"></p>
     <button type="button" class="sb-drop" disabled>Loading…</button>
     <button type="button" class="sb-empty" hidden>Empty the bins</button>
+    <p class="sb-cap">The items and confidence numbers here are scripted.</p>
+  </div>
+  <div class="sb-tabs" role="group" aria-label="Version">
+    <button type="button" data-v="v1" aria-pressed="false">V1</button>
+    <button type="button" data-v="v2" aria-pressed="false">V2</button>
+    <button type="button" data-v="v3" aria-pressed="true">V3</button>
   </div>
   <div class="sb-screen">
     <div class="sb-feed"><canvas class="sb-over" aria-hidden="true"></canvas></div>
     <button type="button" class="sb-lcd" aria-label="Status screen"><canvas aria-hidden="true"></canvas></button>
   </div>
-</section>
-<div class="wrap"><p class="mono sb-cap">Drag to look around. The items and confidence numbers here are scripted. V3 uses the dump angles and speeds from the real bin's code.</p></div>
-
-<section class="block" style="border-top:0">
-  <div class="wrap proj-two">
-    <h2 class="tb-title rv">Getting it to tip</h2>
-    <div class="proj-text rv">
-      <p>V1 and V2 hold the plate up on three servo linkages. The 40 mm horns only give it so much travel. Working it out from the CAD, the plate runs out at just under 40° with the horns almost straight up and down.</p>
-      <p>V3 drops the linkage for a gimbal. Yaw lines the tray up with a bin, then tilt dumps it off either end: 80° for recycling and landfill, 65° for organics, because the tray touches at 70° on that side.</p>
+  <!-- One block per version. ZAIN: the "Placeholder" paragraph in each is yours to write. -->
+  <div class="sb-notes">
+    <div class="sb-note" data-note="v1" hidden>
+      <h2 class="display">Wire pushrods</h2>
+      <p>Three servos push a triangular plate around on bent wire. No single servo tips it. All three have to move together to aim at a bin.</p>
+      <p>The 40 mm horns only give it so much travel. Going by the CAD, the plate runs out at just under 40° with the horns almost straight up and down.</p>
+      <p class="sb-why">Placeholder: why I started with this, and what went wrong with it.</p>
+    </div>
+    <div class="sb-note" data-note="v2" hidden>
+      <h2 class="display">Ball-joint links</h2>
+      <p>Same three servos, but the wire is now printed links with ball joints under the plate. The camera also moved up about 127 mm.</p>
+      <p class="sb-why">Placeholder: why I swapped the wire for links, why the camera moved up, and why it still wasn't enough.</p>
+    </div>
+    <div class="sb-note" data-note="v3">
+      <h2 class="display">Two-servo gimbal</h2>
+      <p>One servo turns the whole yoke to face a bin, the other tips the tray. One less servo, and it tips about twice as far: 80° for recycling and landfill, 65° for organics, where the tray touches at 70°.</p>
       <p>Every dump speeds up the whole way and then stops dead so the item keeps going. Then it jerks forward three more times for anything that's stuck.</p>
+      <p class="sb-why">Placeholder: why I dropped the linkage for a gimbal, and how it's held up.</p>
     </div>
   </div>
 </section>
 
-<section class="block">
-  <div class="wrap proj-two">
-    <h2 class="tb-title rv">When it isn't sure</h2>
-    <div class="proj-text rv">
-      <p>One wrong item can contaminate a whole load of recycling, so the bin has one rule: if the model isn't confident, it goes to landfill. It never guesses into recycling. Keep pressing the button and you'll get the mystery item that shows it.</p>
-      <p>A YOLO model runs on the Pi and watches an item for three seconds before it picks a bin, so a detection that flickers in and out doesn't set it off. It can also ask a cloud model for a second opinion, and save those answers as labelled photos to retrain on.</p>
-      <p>The little blue screen is the same 16x2 LCD that's on the real one, smiley included.</p>
+<section class="block sb-sw">
+  <div class="wrap">
+    <div class="sb-sw-head">
+      <h2 class="display rv">Two models, one plate</h2>
+      <p class="rv">A small YOLO model on the Raspberry Pi is good at spotting that something landed, but it can be confidently wrong about what it is. So it asks a bigger model in the cloud before the plate moves.</p>
     </div>
+    <div class="sb-cases">
+      <article class="sb-case rv">
+        <h3>They agree</h3>
+        <p>Both land on the same bin, so the cloud is just confirming it.</p>
+        <dl>
+          <div><dt>Item</dt><dd>Aluminum can</dd></div>
+          <div><dt>Pi</dt><dd>METAL 94%<span class="sb-bin recycling">recycling</span></dd></div>
+          <div><dt>Cloud</dt><dd>aluminum or steel can 98%<span class="sb-bin recycling">recycling</span></dd></div>
+        </dl>
+      </article>
+      <article class="sb-case rv">
+        <h3>The cloud steps in</h3>
+        <p>It looks like plastic, but it isn't recyclable. This is the mistake the cloud is there to catch.</p>
+        <dl>
+          <div><dt>Item</dt><dd>Chip bag</dd></div>
+          <div><dt>Pi</dt><dd>PLASTIC 67%<span class="sb-bin recycling">recycling</span></dd></div>
+          <div><dt>Cloud</dt><dd>chip bag 95%<span class="sb-bin landfill">landfill</span></dd></div>
+        </dl>
+      </article>
+      <article class="sb-case rv">
+        <h3>Nobody knows</h3>
+        <p>If the cloud isn't sure either, it goes to landfill. One wrong item can ruin a whole load of recycling.</p>
+        <dl>
+          <div><dt>Item</dt><dd>Mystery item</dd></div>
+          <div><dt>Pi</dt><dd>PLASTIC 54%<span class="sb-bin recycling">recycling</span></dd></div>
+          <div><dt>Cloud</dt><dd>something else 38%<span class="sb-bin landfill">landfill</span></dd></div>
+        </dl>
+      </article>
+    </div>
+    <p class="sb-cap rv">These three are examples, not logged results.</p>
+    <ol class="sb-flow">
+      <li class="rv"><h3>The Pi spots it</h3><p>YOLO watches the plate, and something has to stay there for three seconds before it counts. That stops a flickering detection from setting it off.</p></li>
+      <li class="rv"><h3>The cloud names it</h3><p>It gets a close-up and a photo of the whole plate, then picks the object from a list. My own table turns that object into a bin, so the same object always goes to the same place.</p></li>
+      <li class="rv"><h3>The plate dumps it</h3><p>No internet? It retries once, then plays it safe and goes to landfill.</p></li>
+      <li class="rv"><h3>The Pi learns from it</h3><p>When the cloud is sure, the photo is saved as a labelled example for the next retrain. Once the Pi has matched the cloud 95% of the time over at least 30 sorts of one item type, it can sort that type alone, with 1 in 10 still checked.</p></li>
+    </ol>
   </div>
 </section>
 </main>
@@ -129,7 +165,7 @@
   </div>
 </footer>
 
-<script type="module" src="js/sorting-bin.js?v=1"></script>
+<script type="module" src="js/sorting-bin.js?v=2"></script>
 <script src="js/site.js?v=1222"></script>
 <script src="js/footer-mark.js?v=1222" defer></script>
 <script data-goatcounter="https://zainali822.goatcounter.com/count" async src="//gc.zgo.at/count.js"></script>
