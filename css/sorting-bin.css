@@ -1,9 +1,16 @@
 /* Sorting trash can page. Edge to edge like the robot pages, one background all the way down. */
 .sbp .wrap { max-width:none; }
-.sbp .back-link { font-weight:600; font-size:.95rem; color:var(--text2); }
-.sb-hero { min-height:84svh; }
-.sb-hero .display { font-size:clamp(3.2rem,9vw,9.5rem); max-width:9em; }
-.sb-hero .proj-meta { margin-top:26px; }
+/* intro: same build as robots/story.html */
+.sb-hero { height:260vh; position:relative; }
+.sb-pin { position:sticky; top:0; height:100vh; height:100svh; overflow:hidden; display:grid; place-items:center; }
+.sb-ghost { position:absolute; left:0; right:0; top:50%; transform:translateY(-58%); text-align:center; white-space:nowrap; font-size:clamp(3rem,17vw,20rem); color:#141418; }
+.sb-shot { position:relative; z-index:1; height:min(104vh,1040px); width:auto; aspect-ratio:960/912; margin-top:-3vh; cursor:grab; touch-action:pan-y; will-change:transform,opacity; }
+.sb-shot.drag { cursor:grabbing; }
+.sb-meta { position:absolute; z-index:2; left:var(--pad); right:var(--pad); bottom:32px; display:flex; justify-content:space-between; align-items:end; gap:24px; pointer-events:none; }
+.sb-meta a { pointer-events:auto; }
+.sb-meta h1 { font-size:clamp(2.6rem,5.2vw,5.6rem); max-width:6em; margin:0; }
+.sb-meta p { max-width:25em; margin:16px 0 22px; color:var(--text2); line-height:1.55; }
+.sb-cue { display:flex; flex-direction:column; align-items:flex-end; } .sb-meta .sb-hint { margin:0 0 14px; color:var(--dim); transition:opacity .6s; }
 
 /* viewer: model on the left; versions, screen and writeup on the right.
    One transparent canvas sits behind everything and draws into .sb-stage and .sb-feed. */
@@ -43,16 +50,25 @@
 .sb.no-gl .sb-fallback { display:block; position:absolute; inset:0; width:100%; height:100%; object-fit:cover; }
 .sb.no-gl .sb-go, .sb.no-gl .sb-screen, .sb.no-gl .sb-gl { display:none; }
 
+/* photo and clips */
+.sb-real h2 { font-size:clamp(2.8rem,7vw,7rem); margin-bottom:clamp(28px,4vw,56px); }
+.sb-real-row { display:grid; grid-template-columns:minmax(0,1.7fr) minmax(0,1fr); gap:clamp(24px,5vw,90px); align-items:center; }
+.sb-real-row > img { width:100%; height:auto; max-height:min(74vh,820px); object-fit:contain; display:block; }
+.sbp figure { margin:0; } .sbp figure video { display:block; width:100%; height:auto; max-width:540px; }
+.sbp figcaption { margin-top:12px; color:var(--dim); }
+
 /* software */
 .sb-sw-head { display:grid; grid-template-columns:minmax(0,1.3fr) minmax(0,1fr); gap:clamp(24px,5vw,80px); align-items:end; margin-bottom:clamp(36px,5vw,72px); }
 .sb-sw-head h2 { font-size:clamp(2.8rem,7vw,7rem); }
 .sb-sw-head p { margin:0; color:var(--text2); line-height:1.6; font-size:1.12rem; max-width:34em; }
-.sb-cases { display:grid; grid-template-columns:repeat(3,minmax(0,1fr)); gap:14px; margin-bottom:16px; }
-.sb-case { border:1px solid var(--line); padding:clamp(20px,2vw,32px); display:flex; flex-direction:column; }
-.sb-case h3, .sb-flow h3 { margin:0 0 10px; font-family:'Inter Tight',system-ui,sans-serif; font-weight:700; font-size:1.5rem; letter-spacing:-.02em; }
+.sb-log { display:grid; grid-template-columns:minmax(0,400px) minmax(0,1fr); gap:clamp(24px,5vw,90px); align-items:center; }
+.sb-lead { margin:0 0 28px; color:var(--text2); line-height:1.6; font-size:1.12rem; max-width:34em; }
+.sb-case { border:1px solid var(--line); padding:clamp(18px,1.6vw,26px); margin-top:-1px; display:grid; grid-template-columns:minmax(0,1fr) minmax(0,1.6fr); gap:20px; align-items:center; }
+.sb-case h3, .sb-flow h3 { margin:0; font-family:'Inter Tight',system-ui,sans-serif; font-weight:700; font-size:1.5rem; letter-spacing:-.02em; }
+.sb-flow h3 { margin-bottom:10px; }
 .sb-case p, .sb-flow p { margin:0; color:var(--text2); line-height:1.55; }
-.sb-case dl { margin:auto 0 0; padding-top:24px; }
-.sb-case dl div { display:grid; grid-template-columns:4.2em 1fr; gap:12px; padding:13px 0; border-top:1px solid var(--line); align-items:baseline; }
+.sb-case dl { margin:0; }
+.sb-case dl div { display:grid; grid-template-columns:4.2em 1fr; gap:12px; padding:7px 0; align-items:baseline; }
 .sb-case dt { color:var(--dim); }
 .sb-case dd { margin:0; display:flex; flex-wrap:wrap; justify-content:space-between; gap:6px 12px; }
 .sb-bin { display:inline-flex; align-items:center; gap:8px; color:var(--text2); }
@@ -69,7 +85,9 @@
   .sb { display:flex; flex-direction:column; min-height:0; }
   .sb-tabs { order:0; margin-bottom:0; } .sb-stage { order:1; min-height:0; height:112vw; margin:0 calc(-1*var(--pad)); } .sb-go { order:2; } .sb-screen { order:3; width:100%; margin-top:28px; } .sb-notes { order:4; margin-top:32px; }
   .sb-drop { flex:1; }
-  .sb-sw-head, .sb-cases, .sb-flow { grid-template-columns:1fr; }
+  .sb-sw-head, .sb-log, .sb-real-row, .sb-case, .sb-flow { grid-template-columns:1fr; } .sb-case { gap:8px; }
+  .sb-pin { display:flex; flex-direction:column; } .sb-ghost { top:30%; } .sb-shot { height:auto; width:118vw; flex:none; align-self:center; margin:auto 0; }
+  .sb-meta { position:relative; left:auto; right:auto; bottom:auto; flex-direction:column; align-items:flex-start; padding:0 var(--pad) 28px; gap:0; } .sb-cue { display:none; }
 }
 /* the three writeups share one spot, so nothing jumps when you switch */
 .sb-notes { display:grid; align-items:start; } .sb-note { grid-area:1/1; } .sb-note[hidden] { display:block; visibility:hidden; }

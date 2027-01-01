@@ -10,7 +10,7 @@
 <link rel="preload" href="fonts/inter-tight-latin-wght-normal.woff2" as="font" type="font/woff2" crossorigin>
 <link rel="stylesheet" href="css/fonts.css?v=1222">
 <link rel="stylesheet" href="css/site.css?v=1222">
-<link rel="stylesheet" href="css/sorting-bin.css?v=2">
+<link rel="stylesheet" href="css/sorting-bin.css?v=3">
 <script type="importmap">{ "imports": { "three": "./robots/vendor/three/build/three.module.min.js" } }</script>
 <script>window.va = window.va || function () { (window.vaq = window.vaq || []).push(arguments); };</script>
 <script defer src="/_vercel/insights/script.js"></script>
@@ -35,16 +35,19 @@
 </nav>
 
 <main>
-<!-- COVER: swap the <img> for a clip with
-     <video class="bg-video" autoplay muted loop playsinline poster="images/sorting-bin.jpg"><source src="videos/sorting-bin.mp4" type="video/mp4"></video> -->
-<section class="bg-hero sb-hero">
-  <img class="bg-video" src="images/sorting-bin.jpg" alt="">
-  <div class="bg-shade"></div>
-  <div class="bg-content wrap">
-    <a class="back-link rv" href="/projects">← Projects</a>
-    <h1 class="display rv">Sorting Trash Can</h1>
-    <p class="proj-lede rv">Drop something on the plate. A camera works out what it is, and the plate tips it into recycling, organics or landfill.</p>
-    <div class="proj-meta rv"><a class="btn" href="https://github.com/zaina1405/Automatic-Sorting-trash-bin" target="_blank" rel="noopener">GitHub ↗</a></div>
+<!-- Same intro as the robot pages: a turntable of ray-traced renders. Frames are in renders/sorting-bin/, one ring per camera height. -->
+<section class="sb-hero">
+  <div class="sb-pin">
+    <div class="display sb-ghost" aria-hidden="true">Trash Can</div>
+    <canvas class="sb-shot" id="binSpin" width="960" height="912" role="img" aria-label="3D render of the sorting trash can"></canvas>
+    <div class="sb-meta">
+      <div>
+        <h1 class="display">Sorting Trash Can</h1>
+        <p>Drop something on the plate. A camera works out what it is, and the plate tips it into recycling, organics or landfill.</p>
+        <a class="btn" href="https://github.com/zaina1405/Automatic-Sorting-trash-bin" target="_blank" rel="noopener">GitHub ↗</a>
+      </div>
+      <div class="sb-cue"><p class="sb-hint" id="binHint"></p><a class="btn" href="#sbin">Scroll ↓</a></div>
+    </div>
   </div>
 </section>
 
@@ -88,46 +91,59 @@
   </div>
 </section>
 
+<section class="block sb-real">
+  <div class="wrap">
+    <h2 class="display rv">The real one</h2>
+    <div class="sb-real-row">
+      <img class="rv" src="images/sorting-bin-photo.webp" width="1087" height="967" loading="lazy" alt="The printed V3: a white tray on a black gimbal, above white triangular bins">
+      <figure class="rv">
+        <video autoplay muted loop playsinline preload="metadata" poster="images/sorting-bin-v3.jpg" width="540" height="704" aria-label="A candy bag is dropped on the V3 tray, which turns and tips it into the landfill bin"><source src="videos/sorting-bin-v3.mp4" type="video/mp4"></video>
+        <figcaption>V3 sorting a candy bag into landfill.</figcaption>
+      </figure>
+    </div>
+  </div>
+</section>
+
 <section class="block sb-sw">
   <div class="wrap">
     <div class="sb-sw-head">
       <h2 class="display rv">Two models, one plate</h2>
       <p class="rv">A small YOLO model on the Raspberry Pi is good at spotting that something landed, but it can be confidently wrong about what it is. So it asks a bigger model in the cloud before the plate moves.</p>
     </div>
-    <div class="sb-cases">
-      <article class="sb-case rv">
-        <h3>They agree</h3>
-        <p>Both land on the same bin, so the cloud is just confirming it.</p>
-        <dl>
-          <div><dt>Item</dt><dd>Aluminum can</dd></div>
-          <div><dt>Pi</dt><dd>METAL 94%<span class="sb-bin recycling">recycling</span></dd></div>
-          <div><dt>Cloud</dt><dd>aluminum or steel can 98%<span class="sb-bin recycling">recycling</span></dd></div>
-        </dl>
-      </article>
-      <article class="sb-case rv">
-        <h3>The cloud steps in</h3>
-        <p>It looks like plastic, but it isn't recyclable. This is the mistake the cloud is there to catch.</p>
-        <dl>
-          <div><dt>Item</dt><dd>Chip bag</dd></div>
-          <div><dt>Pi</dt><dd>PLASTIC 67%<span class="sb-bin recycling">recycling</span></dd></div>
-          <div><dt>Cloud</dt><dd>chip bag 95%<span class="sb-bin landfill">landfill</span></dd></div>
-        </dl>
-      </article>
-      <article class="sb-case rv">
-        <h3>Nobody knows</h3>
-        <p>If the cloud isn't sure either, it goes to landfill. One wrong item can ruin a whole load of recycling.</p>
-        <dl>
-          <div><dt>Item</dt><dd>Mystery item</dd></div>
-          <div><dt>Pi</dt><dd>PLASTIC 54%<span class="sb-bin recycling">recycling</span></dd></div>
-          <div><dt>Cloud</dt><dd>something else 38%<span class="sb-bin landfill">landfill</span></dd></div>
-        </dl>
-      </article>
+    <div class="sb-log">
+      <figure class="rv">
+        <video autoplay muted loop playsinline preload="metadata" poster="images/sorting-bin-v1.jpg" width="360" height="510" aria-label="V1 tips a ball of paper off its plate, then the camera moves to the log on a laptop"><source src="videos/sorting-bin-v1.mp4" type="video/mp4"></video>
+        <figcaption>V1 dumping a ball of paper, then the log on my laptop.</figcaption>
+      </figure>
+      <div class="sb-cases">
+        <p class="sb-lead rv">These three are from the log in that clip. Each time the Pi was going to play it safe with landfill, and the cloud overruled it.</p>
+        <article class="sb-case rv">
+          <h3>Metal can</h3>
+          <dl>
+            <div><dt>Pi</dt><dd>not sure<span class="sb-bin landfill">landfill</span></dd></div>
+            <div><dt>Cloud</dt><dd>aluminum or steel can 100%<span class="sb-bin recycling">recycling</span></dd></div>
+          </dl>
+        </article>
+        <article class="sb-case rv">
+          <h3>Ball of paper</h3>
+          <dl>
+            <div><dt>Pi</dt><dd>not sure<span class="sb-bin landfill">landfill</span></dd></div>
+            <div><dt>Cloud</dt><dd>crumpled paper 100%<span class="sb-bin recycling">recycling</span></dd></div>
+          </dl>
+        </article>
+        <article class="sb-case rv">
+          <h3>Something organic</h3>
+          <dl>
+            <div><dt>Pi</dt><dd>not sure<span class="sb-bin landfill">landfill</span></dd></div>
+            <div><dt>Cloud</dt><dd>biodegradable 100%<span class="sb-bin organics">organics</span></dd></div>
+          </dl>
+        </article>
+      </div>
     </div>
-    <p class="sb-cap rv">These three are examples, not logged results.</p>
     <ol class="sb-flow">
       <li class="rv"><h3>The Pi spots it</h3><p>YOLO watches the plate, and something has to stay there for three seconds before it counts. That stops a flickering detection from setting it off.</p></li>
       <li class="rv"><h3>The cloud names it</h3><p>It gets a close-up and a photo of the whole plate, then picks the object from a list. My own table turns that object into a bin, so the same object always goes to the same place.</p></li>
-      <li class="rv"><h3>The plate dumps it</h3><p>No internet? It retries once, then plays it safe and goes to landfill.</p></li>
+      <li class="rv"><h3>The plate dumps it</h3><p>If the cloud isn't sure either, it goes to landfill, because one wrong item can ruin a whole load of recycling. Same if there's no internet, after one retry.</p></li>
       <li class="rv"><h3>The Pi learns from it</h3><p>When the cloud is sure, the photo is saved as a labelled example for the next retrain. Once the Pi has matched the cloud 95% of the time over at least 30 sorts of one item type, it can sort that type alone, with 1 in 10 still checked.</p></li>
     </ol>
   </div>
@@ -165,7 +181,22 @@
   </div>
 </footer>
 
-<script type="module" src="js/sorting-bin.js?v=2"></script>
+<script type="module">
+import { turntable } from './js/turntable.js?v=1';
+const $ = q => document.querySelector(q), reduce = matchMedia('(prefers-reduced-motion: reduce)').matches;
+const sec = $('.sb-hero'), shot = $('#binSpin'), hint = $('#binHint'), ghost = $('.sb-ghost'), meta = $('.sb-meta');
+hint.textContent = matchMedia('(pointer: coarse)').matches ? 'Drag to spin' : 'Drag to spin · up/down to tilt';
+// camera at 8, 22, 38 and 56 degrees up; the one it starts on has twice the frames so the idle spin is smoother
+const t = turntable(shot, [36, 72, 36, 36], (r, k) => `renders/sorting-bin/r${r}-${k}.webp`, { start: 1, onGrab: () => { hint.style.opacity = 0; } });
+new IntersectionObserver(es => { const on = es[0].isIntersecting; t.active = on; if (on) { t.load(); t.need = true; } else t.unload(); }, { rootMargin: '300px 0px' }).observe(sec);
+function onScroll() {
+  const r = sec.getBoundingClientRect(), p = Math.min(1, Math.max(0, -r.top / (r.height - innerHeight)));
+  if (!reduce) { t.extra = p * .5; t.need = true; shot.style.transform = `scale(${1 - Math.max(0, p - .7) * .4})`; }
+  shot.style.opacity = 1 - Math.max(0, p - .85) * 6.6; ghost.style.opacity = 1 - p; meta.style.opacity = Math.max(0, 1 - p * 1.6);
+}
+addEventListener('scroll', () => requestAnimationFrame(onScroll), { passive: true }); onScroll();
+</script>
+<script type="module" src="js/sorting-bin.js?v=3"></script>
 <script src="js/site.js?v=1222"></script>
 <script src="js/footer-mark.js?v=1222" defer></script>
 <script data-goatcounter="https://zainali822.goatcounter.com/count" async src="//gc.zgo.at/count.js"></script>
