@@ -1,0 +1,93 @@
+/* Sorting trash can page. Edge to edge like the robot pages, one background all the way down. */
+.sbp .wrap { max-width:none; }
+/* intro: same build as robots/story.html */
+.sb-hero { height:260vh; position:relative; }
+.sb-pin { position:sticky; top:0; height:100vh; height:100svh; overflow:hidden; display:grid; place-items:center; }
+.sb-ghost { position:absolute; left:0; right:0; top:50%; transform:translateY(-58%); text-align:center; white-space:nowrap; font-size:clamp(3rem,17vw,20rem); color:#141418; }
+.sb-shot { position:relative; z-index:1; height:min(104vh,1040px); width:auto; aspect-ratio:960/912; margin-top:-3vh; cursor:grab; touch-action:pan-y; will-change:transform,opacity; }
+.sb-shot.drag { cursor:grabbing; }
+.sb-meta { position:absolute; z-index:2; left:var(--pad); right:var(--pad); bottom:32px; display:flex; justify-content:space-between; align-items:end; gap:24px; pointer-events:none; }
+.sb-meta a { pointer-events:auto; }
+.sb-meta h1 { font-size:clamp(2.6rem,5.2vw,5.6rem); max-width:6em; margin:0; }
+.sb-meta p { max-width:25em; margin:16px 0 22px; color:var(--text2); line-height:1.55; }
+.sb-cue { display:flex; flex-direction:column; align-items:flex-end; } .sb-meta .sb-hint { margin:0 0 14px; color:var(--dim); transition:opacity .6s; }
+
+/* viewer: model on the left; versions, screen and writeup on the right.
+   One transparent canvas sits behind everything and draws into .sb-stage and .sb-feed. */
+.sb { position:relative; display:grid; grid-template-columns:minmax(0,1.15fr) clamp(250px,18vw,340px) minmax(0,.85fr); grid-template-rows:1fr auto auto 1fr; column-gap:clamp(24px,3vw,56px); min-height:min(88svh,880px); padding:clamp(40px,6vw,90px) var(--pad); }
+.sb-gl { position:absolute; inset:0; width:100%; height:100%; display:block; opacity:0; transition:opacity .6s; pointer-events:none; }
+.sb.ready .sb-gl { opacity:1; }
+.sb > :not(.sb-gl) { position:relative; }
+.sb-stage { grid-column:1; grid-row:1 / 5; margin-left:calc(-1*var(--pad)); min-height:540px; margin-bottom:96px; cursor:grab; }
+.sb-stage:active { cursor:grabbing; }
+.sb-go { grid-column:1; grid-row:4; align-self:end; display:flex; flex-wrap:wrap; align-items:center; gap:12px 18px; pointer-events:none; }
+.sb-go button { pointer-events:auto; }
+.sb-tabs { grid-column:2; grid-row:2; display:flex; width:max-content; height:max-content; border:1px solid var(--line); padding:4px; margin-bottom:28px; }
+.sb-tabs button { all:unset; cursor:pointer; padding:10px 22px; font-family:'Inter Tight',system-ui,sans-serif; font-weight:600; font-size:.95rem; color:var(--dim); transition:background .25s,color .25s; }
+.sb-tabs button:hover { color:var(--text); }
+.sb-tabs button[aria-pressed="true"] { background:var(--accent); color:#000; }
+.sb-screen { grid-column:2; grid-row:3; align-self:start; border:1px solid var(--line); }
+.sb-notes { grid-column:3; grid-row:2 / 4; }
+.sb-note .display { font-size:clamp(2.2rem,3.5vw,4rem); margin:0 0 22px; }
+.sb-note p { margin:0 0 16px; color:var(--text2); line-height:1.6; font-size:1.05rem; max-width:31em; }
+.sb-note .sb-why { color:var(--dim); border-top:1px solid var(--line); padding-top:16px; }
+.sb button:focus-visible { outline:2px solid var(--accent); outline-offset:2px; }
+
+.sb-drop { all:unset; box-sizing:border-box; cursor:pointer; min-width:170px; text-align:center; padding:17px 28px; background:var(--accent); color:#000; font-family:'Inter Tight',system-ui,sans-serif; font-weight:700; font-size:1.1rem; letter-spacing:-.01em; transition:background .2s,transform .1s; }
+.sb-drop:hover { background:#fff; } .sb-drop:active { transform:translateY(2px); }
+.sb-drop:disabled { background:#26282d; color:#c9c9cf; cursor:default; transform:none; }
+.sb-empty { all:unset; cursor:pointer; color:var(--text2); font-size:.95rem; border-bottom:1px solid rgba(255,255,255,.3); }
+.sb-empty:hover { color:var(--text); } .sb-empty[hidden] { display:none; }
+.sb-live { margin:0; color:var(--text); flex-basis:100%; min-height:1.4em; line-height:1.4; }
+.sb-cap { margin:0; color:var(--dim); font-family:'Instrument Sans',system-ui,sans-serif; font-size:.95rem; }
+.sb-go .sb-cap { flex-basis:100%; }
+
+.sb-feed { position:relative; aspect-ratio:16/10; }
+.sb-over { position:absolute; inset:0; width:100%; height:100%; display:block; }
+.sb-lcd { all:unset; display:block; box-sizing:border-box; width:100%; padding:10px; background:#0d0d10; border-top:1px solid var(--line); }
+.sb-lcd canvas { display:block; width:100%; aspect-ratio:17/4.2; }
+.sb-fallback { display:none; }
+.sb.no-gl .sb-fallback { display:block; position:absolute; inset:0; width:100%; height:100%; object-fit:cover; }
+.sb.no-gl .sb-go, .sb.no-gl .sb-screen, .sb.no-gl .sb-gl { display:none; }
+
+/* photo and clips */
+.sb-real h2 { font-size:clamp(2.8rem,7vw,7rem); margin-bottom:clamp(28px,4vw,56px); }
+.sb-real-row { display:grid; grid-template-columns:minmax(0,1.7fr) minmax(0,1fr); gap:clamp(24px,5vw,90px); align-items:center; }
+.sb-real-row > img { width:100%; height:auto; max-height:min(74vh,820px); object-fit:contain; display:block; }
+.sbp figure { margin:0; } .sbp figure video { display:block; width:100%; height:auto; max-width:540px; }
+.sbp figcaption { margin-top:12px; color:var(--dim); }
+
+/* software */
+.sb-sw-head { display:grid; grid-template-columns:minmax(0,1.3fr) minmax(0,1fr); gap:clamp(24px,5vw,80px); align-items:end; margin-bottom:clamp(36px,5vw,72px); }
+.sb-sw-head h2 { font-size:clamp(2.8rem,7vw,7rem); }
+.sb-sw-head p { margin:0; color:var(--text2); line-height:1.6; font-size:1.12rem; max-width:34em; }
+.sb-log { display:grid; grid-template-columns:minmax(0,400px) minmax(0,1fr); gap:clamp(24px,5vw,90px); align-items:center; }
+.sb-lead { margin:0 0 28px; color:var(--text2); line-height:1.6; font-size:1.12rem; max-width:34em; }
+.sb-case { border:1px solid var(--line); padding:clamp(18px,1.6vw,26px); margin-top:-1px; display:grid; grid-template-columns:minmax(0,1fr) minmax(0,1.6fr); gap:20px; align-items:center; }
+.sb-case h3, .sb-flow h3 { margin:0; font-family:'Inter Tight',system-ui,sans-serif; font-weight:700; font-size:1.5rem; letter-spacing:-.02em; }
+.sb-flow h3 { margin-bottom:10px; }
+.sb-case p, .sb-flow p { margin:0; color:var(--text2); line-height:1.55; }
+.sb-case dl { margin:0; }
+.sb-case dl div { display:grid; grid-template-columns:4.2em 1fr; gap:12px; padding:7px 0; align-items:baseline; }
+.sb-case dt { color:var(--dim); }
+.sb-case dd { margin:0; display:flex; flex-wrap:wrap; justify-content:space-between; gap:6px 12px; }
+.sb-bin { display:inline-flex; align-items:center; gap:8px; color:var(--text2); }
+.sb-bin::before { content:''; width:10px; height:10px; background:#5b616d; }
+.sb-bin.recycling::before { background:#1c62e0; } .sb-bin.organics::before { background:#2fa84a; }
+.sb-flow { list-style:none; margin:clamp(48px,6vw,88px) 0 0; padding:0; display:grid; grid-template-columns:repeat(4,minmax(0,1fr)); gap:clamp(24px,3vw,48px); }
+
+@media (max-width:1180px){
+  .sb { grid-template-columns:minmax(0,1.1fr) minmax(0,1fr); grid-template-rows:auto auto auto 1fr; }
+  .sb-stage { grid-row:1 / 5; } .sb-tabs { grid-row:1; } .sb-notes { grid-column:2; grid-row:2; } .sb-screen { grid-row:3; width:min(100%,320px); margin-top:12px; }
+  .sb-flow { grid-template-columns:1fr 1fr; }
+}
+@media (max-width:760px){
+  .sb { display:flex; flex-direction:column; min-height:0; }
+  .sb-tabs { order:0; margin-bottom:0; } .sb-stage { order:1; min-height:0; height:112vw; margin:0 calc(-1*var(--pad)); } .sb-go { order:2; } .sb-screen { order:3; width:100%; margin-top:28px; } .sb-notes { order:4; margin-top:32px; }
+  .sb-drop { flex:1; }
+  .sb-sw-head, .sb-log, .sb-real-row, .sb-case, .sb-flow { grid-template-columns:1fr; } .sb-case { gap:8px; }
+  .sb-pin { display:flex; flex-direction:column; } .sb-ghost { top:30%; } .sb-shot { height:auto; width:118vw; flex:none; align-self:center; margin:auto 0; }
+  .sb-meta { position:relative; left:auto; right:auto; bottom:auto; flex-direction:column; align-items:flex-start; padding:0 var(--pad) 28px; gap:0; } .sb-cue { display:none; }
+}
+/* the three writeups share one spot, so nothing jumps when you switch */
+.sb-notes { display:grid; align-items:start; } .sb-note { grid-area:1/1; } .sb-note[hidden] { display:block; visibility:hidden; }

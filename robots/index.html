@@ -83,6 +83,13 @@
   body.embed aside { top:16px; left:16px; width:260px; max-height:calc(100vh - 32px); gap:10px; }
   body.embed .panel { padding:12px 14px; }
   body.embed #motion { top:16px; right:16px; width:200px; }
+  body.embed #stage { border:1px solid var(--line); background:var(--bg); }
+  /* wide enough: the 3D box ends at 76% and the mechanism buttons sit outside it; scrolling over that side scrolls the page */
+  @media (min-width:1000px){
+    html:has(body.embed), body.embed { background:transparent; }
+    body.embed #stage, body.embed #loader { right:24%; } body.embed #zoomHint { right:calc(24% + 16px); }
+    body.embed #motion { top:0; left:calc(76% + 24px); right:auto; width:min(300px,calc(24% - 24px)); background:none; backdrop-filter:none; }
+  }
   body.embed .subs button { padding-top:6px; padding-bottom:6px; }
   body.embed #zoomHint { display:block; }
   #zoomHint { display:none; position:fixed; right:16px; bottom:16px; z-index:5; }
@@ -1009,7 +1016,7 @@ function frame(obj, instant){
   const c = b.getCenter(new THREE.Vector3());
   const r = b.getSize(new THREE.Vector3()).length() / 2;
   // phones are portrait and only the top ~half is free of panels: fit to whichever of the width or that strip is tighter
-  const vf = THREE.MathUtils.degToRad(camera.fov / 2), hf = Math.atan(Math.tan(vf) * innerWidth / innerHeight);
+  const vf = THREE.MathUtils.degToRad(camera.fov / 2), hf = Math.atan(Math.tan(vf) * camera.aspect);
   const half = innerWidth < 760 && !params.has('clean') ? Math.min(hf, Math.atan(Math.tan(vf) * 0.5)) : vf;
   const dist = r / Math.sin(half) * (params.has('clean') ? 0.85 : innerWidth < 760 ? 1.05 : 1.45);
   const dir = camera.position.clone().sub(controls.target).normalize();
@@ -1114,8 +1121,8 @@ setTimeout(() => { controls.autoRotate = false; }, 9000);
 // and if it stays slow, step down: sharper-than-screen pixels first, then shadows. Never steps back up, so it can't flicker.
 let frames = 0, acc = 0, tier = 0, slow = 0;
 const steps = [
-  () => renderer.getPixelRatio() > 1.5 && (renderer.setPixelRatio(1.5), renderer.setSize(innerWidth, innerHeight), true),
-  () => renderer.getPixelRatio() > 1 && (renderer.setPixelRatio(1), renderer.setSize(innerWidth, innerHeight), true),
+  () => renderer.getPixelRatio() > 1.5 && (renderer.setPixelRatio(1.5), fit(), true),
+  () => renderer.getPixelRatio() > 1 && (renderer.setPixelRatio(1), fit(), true),
   () => { key.castShadow = false; shadowFloor.visible = false; renderer.shadowMap.enabled = false; return true; }
 ];
 if (softwareGL) { tier = steps.length; key.castShadow = false; shadowFloor.visible = false; renderer.shadowMap.enabled = false; }
@@ -1157,11 +1164,12 @@ function tick(){
 renderer.setAnimationLoop(tick);
 // on phones the panel covers the bottom of the screen, so shift the render up
 function fit(){
-  camera.aspect = innerWidth/innerHeight;
-  if (innerWidth < 760) camera.setViewOffset(innerWidth, innerHeight, 0, innerHeight*0.2, innerWidth, innerHeight);
+  const el = document.getElementById('stage'), w = el.clientWidth, h = el.clientHeight;   // the story page's embed leaves room for the buttons
+  camera.aspect = w/h;
+  if (innerWidth < 760) camera.setViewOffset(w, h, 0, h*0.2, w, h);
   else camera.clearViewOffset();
   camera.updateProjectionMatrix();
-  renderer.setSize(innerWidth, innerHeight);
+  renderer.setSize(w, h);
   dirty = true;
 }
 fit();
