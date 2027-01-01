@@ -1,0 +1,137 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Sorting Trash Can — Zain Ali</title>
+<meta name="description" content="A trash can by Zain Ali that looks at what you drop in and sorts it into recycling, organics or landfill. Three CAD versions in interactive 3D.">
+<meta name="theme-color" content="#050506">
+<link rel="preload" href="fonts/instrument-sans-latin-wght-normal.woff2" as="font" type="font/woff2" crossorigin>
+<link rel="preload" href="fonts/inter-tight-latin-wght-normal.woff2" as="font" type="font/woff2" crossorigin>
+<link rel="stylesheet" href="css/fonts.css?v=1222">
+<link rel="stylesheet" href="css/site.css?v=1222">
+<link rel="stylesheet" href="css/sorting-bin.css?v=1">
+<script type="importmap">{ "imports": { "three": "./robots/vendor/three/build/three.module.min.js" } }</script>
+<script>window.va = window.va || function () { (window.vaq = window.vaq || []).push(arguments); };</script>
+<script defer src="/_vercel/insights/script.js"></script>
+<link rel="icon" href="/favicon.svg" type="image/svg+xml">
+<link rel="icon" href="/favicon.ico" sizes="any">
+<link rel="apple-touch-icon" href="/apple-touch-icon.png">
+</head>
+<body>
+
+<span id="top"></span>
+<nav id="nav">
+  <div class="wrap">
+    <a class="brand" href="/">ZAIN ALI</a>
+    <div class="links">
+      <a href="/projects" aria-current="page">Projects</a>
+      <a href="/experience">Experience</a>
+      <a href="/about">About</a>
+      <a href="/contact">Contact</a>
+      <a class="btn" href="images/zain_resume.pdf" target="_blank" rel="noopener">Resume ↗</a>
+    </div>
+  </div>
+</nav>
+
+<main>
+<section class="page-top proj-hero sb-hero">
+  <div class="wrap">
+    <a class="mono back-link rv" href="/projects">← Projects</a>
+    <h1 class="display rv">Sorting Trash Can</h1>
+    <p class="proj-lede rv">Drop something on the plate. A camera works out what it is, and the plate tips it into recycling, organics or landfill.</p>
+    <div class="proj-meta rv">
+      <span class="mono">Raspberry Pi 5</span>
+      <span class="mono">YOLO vision</span>
+      <span class="mono">2-servo gimbal</span>
+      <span class="mono">Onshape · 3D-printed</span>
+      <a class="btn" href="https://github.com/zaina1405/Automatic-Sorting-trash-bin" target="_blank" rel="noopener">GitHub ↗</a>
+    </div>
+  </div>
+</section>
+
+<section class="sb" id="sbin" aria-label="Interactive 3D model of the sorting trash can">
+  <canvas class="sb-gl" aria-label="3D model of the sorting trash can. Drag to look around."></canvas>
+  <img class="sb-fallback" src="images/sorting-bin.jpg" alt="Render of the sorting trash can">
+  <div class="sb-info">
+    <div class="sb-tabs" role="group" aria-label="Version">
+      <button type="button" data-v="v1" aria-pressed="false">V1</button>
+      <button type="button" data-v="v2" aria-pressed="false">V2</button>
+      <button type="button" data-v="v3" aria-pressed="true">V3</button>
+    </div>
+    <div class="sb-note" data-note="v1" hidden><h3>Wire pushrods</h3><p>Three servos push a triangular plate around on bent wire. No single servo tips it. All three have to move together to aim at a bin.</p></div>
+    <div class="sb-note" data-note="v2" hidden><h3>Ball-joint links</h3><p>Same three servos, but the wire is now printed links with ball joints under the plate. The camera also moved up about 127 mm.</p></div>
+    <div class="sb-note" data-note="v3"><h3>Two-servo gimbal</h3><p>One servo turns the whole yoke to face a bin, the other tips the tray. One less servo, and it tips about twice as far.</p></div>
+  </div>
+  <div class="sb-go">
+    <p class="sb-live" aria-live="polite"></p>
+    <button type="button" class="sb-drop" disabled>Loading…</button>
+    <button type="button" class="sb-empty" hidden>Empty the bins</button>
+  </div>
+  <div class="sb-screen">
+    <div class="sb-feed"><canvas class="sb-over" aria-hidden="true"></canvas></div>
+    <button type="button" class="sb-lcd" aria-label="Status screen"><canvas aria-hidden="true"></canvas></button>
+  </div>
+</section>
+<div class="wrap"><p class="mono sb-cap">Drag to look around. The items and confidence numbers here are scripted. V3 uses the dump angles and speeds from the real bin's code.</p></div>
+
+<section class="block" style="border-top:0">
+  <div class="wrap proj-two">
+    <h2 class="tb-title rv">Getting it to tip</h2>
+    <div class="proj-text rv">
+      <p>V1 and V2 hold the plate up on three servo linkages. The 40 mm horns only give it so much travel. Working it out from the CAD, the plate runs out at just under 40° with the horns almost straight up and down.</p>
+      <p>V3 drops the linkage for a gimbal. Yaw lines the tray up with a bin, then tilt dumps it off either end: 80° for recycling and landfill, 65° for organics, because the tray touches at 70° on that side.</p>
+      <p>Every dump speeds up the whole way and then stops dead so the item keeps going. Then it jerks forward three more times for anything that's stuck.</p>
+    </div>
+  </div>
+</section>
+
+<section class="block">
+  <div class="wrap proj-two">
+    <h2 class="tb-title rv">When it isn't sure</h2>
+    <div class="proj-text rv">
+      <p>One wrong item can contaminate a whole load of recycling, so the bin has one rule: if the model isn't confident, it goes to landfill. It never guesses into recycling. Keep pressing the button and you'll get the mystery item that shows it.</p>
+      <p>A YOLO model runs on the Pi and watches an item for three seconds before it picks a bin, so a detection that flickers in and out doesn't set it off. It can also ask a cloud model for a second opinion, and save those answers as labelled photos to retrain on.</p>
+      <p>The little blue screen is the same 16x2 LCD that's on the real one, smiley included.</p>
+    </div>
+  </div>
+</section>
+</main>
+
+<footer class="site-foot">
+  <div class="wrap">
+    <div class="foot-grid">
+      <div class="foot-id">
+        <a class="brand" href="/">ZAIN ALI</a>
+        <p>Engineering student based in Toronto. I build robots, hardware and the software around them.</p>
+        <a class="foot-mail" href="mailto:zain.salman@hotmail.com">zain.salman@hotmail.com</a>
+      </div>
+      <div>
+        <div class="mono">Pages</div>
+        <ul>
+          <li><a href="/projects">Projects</a></li>
+          <li><a href="/experience">Experience</a></li>
+          <li><a href="/about">About</a></li>
+          <li><a href="/contact">Contact</a></li>
+        </ul>
+      </div>
+      <div>
+        <div class="mono">Elsewhere</div>
+        <ul>
+          <li><a href="https://github.com/zaina1405" target="_blank" rel="noopener">GitHub ↗</a></li>
+          <li><a href="https://www.linkedin.com/in/zain-ali822/" target="_blank" rel="noopener">LinkedIn ↗</a></li>
+          <li><a href="https://devpost.com/zain-ali" target="_blank" rel="noopener">Devpost ↗</a></li>
+          <li><a href="images/zain_resume.pdf" target="_blank" rel="noopener">Resume ↗</a></li>
+        </ul>
+      </div>
+    </div>
+    <div class="foot-base mono"><span>© 2026 Zain Ali</span><a href="#top">Back to top ↑</a></div>
+  </div>
+</footer>
+
+<script type="module" src="js/sorting-bin.js?v=1"></script>
+<script src="js/site.js?v=1222"></script>
+<script src="js/footer-mark.js?v=1222" defer></script>
+<script data-goatcounter="https://zainali822.goatcounter.com/count" async src="//gc.zgo.at/count.js"></script>
+</body>
+</html>
